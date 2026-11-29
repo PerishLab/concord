@@ -41,7 +41,8 @@ pub(super) async fn run(args: Prepare, purpose: Purpose) -> Result<Value> {
         && intent.marker.target() == concord_core::acceptance::Target::Release;
     validate(&intent, purpose)?;
     let prose = format!("{}\n\n{}", intent.prose.trim_end(), intent.marker.render()?);
-    let body = forge::render(&prose, &execution)?;
+    let signature = forge::Signature::capture(&execution);
+    let body = forge::render(&prose, &execution, Some(&signature))?;
     let snapshot = super::observe(&args.observe).await?;
     if snapshot.header.state != "OPEN" {
         return Err(super::fault(
@@ -66,6 +67,7 @@ pub(super) async fn run(args: Prepare, purpose: Purpose) -> Result<Value> {
         issue: snapshot.header,
         intent: plan,
         execution,
+        signature: Some(signature),
         authority,
         semantics: "prepared attestation only; no provider write, readiness proof or authenticated identity".into(),
     };

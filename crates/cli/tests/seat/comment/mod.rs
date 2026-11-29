@@ -21,7 +21,11 @@ mod unix {
         for (agent, environment, session) in [
             (
                 "claude",
-                vec![("CLAUDE_CODE_SESSION_ID", "claude-session")],
+                vec![
+                    ("CLAUDE_CODE_SESSION_ID", "claude-session"),
+                    ("CONCORD_AGENT_RUNTIME_VERSION", "unverified version"),
+                    ("CONCORD_AGENT_MODEL", "<untrusted>"),
+                ],
                 "claude-session",
             ),
             (
@@ -87,6 +91,13 @@ mod unix {
         assert_eq!(value["comment"]["execution"]["host"], "lab/host-1");
         request(&mock, &body);
     }
+
+    #[path = "process.rs"]
+    mod process;
+    use process::{execute, invoke};
+
+    #[path = "receipt.rs"]
+    mod receipt;
 
     #[path = "validation.rs"]
     mod validation;
@@ -165,35 +176,6 @@ mod unix {
                 .status
                 .success()
         );
-    }
-
-    fn invoke(space: &Path, run: Run<'_>) -> Output {
-        let timeout = run.timeout.to_string();
-        let mut process = spawn::concord(space);
-        run.server.attach(&mut process);
-        process
-            .args(["--home", space.to_str().expect("root"), "--json"])
-            .args([
-                "issue",
-                "comment",
-                "PerishLab/concord#83",
-                "--observe-timeout",
-                &timeout,
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        for (name, value) in run.environment {
-            process.env(name, value);
-        }
-        let mut child = process.spawn().expect("spawn Concord");
-        child
-            .stdin
-            .as_mut()
-            .expect("Concord stdin")
-            .write_all(run.body.as_bytes())
-            .expect("write body");
-        child.wait_with_output().expect("wait for Concord")
     }
 
     fn success(output: Output) -> Value {

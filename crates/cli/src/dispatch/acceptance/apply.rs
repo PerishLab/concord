@@ -1,13 +1,13 @@
 use concord_core::acceptance::{Step, Target};
 use concord_core::{Coordinate, Error, Result};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::super::forge;
 use super::model::Snapshot;
 use super::plan::Envelope;
 use crate::args::acceptance::{Apply, Observe};
 
-pub(super) async fn run(args: Apply) -> Result<Value> {
+pub(super) async fn run(args: Apply, json: bool) -> Result<()> {
     if !args.apply {
         return Err(super::fault(
             "consent",
@@ -27,16 +27,49 @@ pub(super) async fn run(args: Apply) -> Result<Value> {
     };
     let result = writer.execute(&mut snapshot).await;
     match result {
-        Ok(()) => Ok(json!({"acceptance": {
-            "recovery": plan.recover(&snapshot)?, "snapshot": snapshot,
-            "plan": plan, "execution": execution,
-            "semantics": "observed complete attestation; no readiness proof, atomic transaction or Issue closing"
-        }})),
+        Ok(()) => complete(plan, snapshot, execution, json),
+        Err(error) if !json => Err(super::fault(
+            "partial",
+            format!("{error}. Read back the original Issue and recover with the same prepared plan."),
+        )),
         Err(error) => Err(super::fault("partial", json!({
             "failure": error.to_string(), "snapshot": snapshot, "plan": plan,
             "semantics": "last confirmed observation only; completion may be unknown; retry the same plan"
         }).to_string())),
     }
+}
+
+fn complete(
+    plan: Envelope,
+    snapshot: Snapshot,
+    execution: forge::Execution,
+    json: bool,
+) -> Result<()> {
+    let recovery = plan.recover(&snapshot)?;
+    if json {
+        let result = json!({
+            "recovery": recovery, "snapshot": snapshot,
+            "plan": plan, "execution": execution,
+            "semantics": "observed complete attestation; no readiness proof, atomic transaction or Issue closing"
+        });
+        return super::super::emit(json!({"acceptance": result}), true);
+    }
+    let entry = recovery.reference.and_then(|reference| {
+        snapshot
+            .entries
+            .iter()
+            .find(|entry| entry.node == reference.node)
+    });
+    let written = match entry {
+        Some(entry) => {
+            crate::output::line(format_args!("GitHub acceptance observed · {}", entry.url))
+        }
+        None => crate::output::line("GitHub acceptance observed"),
+    };
+    if written && let Some(signature) = &plan.plan.signature {
+        let _ = crate::output::line(signature.text());
+    }
+    Ok(())
 }
 
 struct Writer<'a> {

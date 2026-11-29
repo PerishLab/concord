@@ -24,7 +24,7 @@ fn declaration() {
     assert!(
         plan.body()
             .unwrap()
-            .contains("<!-- concord.issue-comment/v1")
+            .contains("<!-- concord.issue-comment/v2")
     );
     assert_eq!(
         Marker::parse(plan.body().unwrap())
@@ -211,8 +211,8 @@ fn agy() {
     assert_eq!(value["plan"]["execution"]["session"], "agy-session");
     let plan: Plan = serde_json::from_value(value["plan"]["intent"].clone()).unwrap();
     let body = plan.body().unwrap();
-    assert!(body.contains("> **Agy**\n> concord session `agy-session`"));
-    assert!(body.contains("{\"agent\":\"agy\",\"session\":\"agy-session\",\"host\":null}"));
+    assert!(body.contains(" · Agy</sub></p>"));
+    assert!(!body.contains("agy-session"));
 }
 
 mod phase;

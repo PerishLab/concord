@@ -1,3 +1,6 @@
+use super::signature;
+pub use super::signature::Signature;
+
 use concord_core::activity::Operator;
 use concord_core::{Coordinate, Error, Result};
 use runseal::github::Comment;
@@ -25,13 +28,16 @@ pub struct Declared {
     pub created: String,
     pub issue: String,
     pub execution: Execution,
+    #[serde(skip)]
+    pub signature: Signature,
     pub semantics: String,
 }
 
 pub async fn declare(coordinate: &Coordinate, input: &Path, timeout: u64) -> Result<Declared> {
     let prose = read(input)?;
     let execution = execution()?;
-    let body = render(&prose, &execution)?;
+    let signature = Signature::capture(&execution);
+    let body = render(&prose, &execution, Some(&signature))?;
     let issue = super::observe::issue(coordinate, timeout).await?;
     let reply = submit(&issue.node, &body, timeout).await?;
     verify(coordinate, &body, &reply)?;
@@ -41,6 +47,7 @@ pub async fn declare(coordinate: &Coordinate, input: &Path, timeout: u64) -> Res
         created: reply.created,
         issue: coordinate.identity(),
         execution,
+        signature,
         semantics: SEMANTICS.to_string(),
     })
 }
@@ -49,19 +56,9 @@ pub fn output(comment: Declared, json: bool) -> Result<()> {
     if json {
         return super::super::super::emit(json!({"comment": comment}), true);
     }
-    if !crate::output::line(&comment.url) {
-        return Ok(());
+    if crate::output::line(format_args!("GitHub comment accepted · {}", comment.url)) {
+        let _ = crate::output::line(comment.signature.text());
     }
-    let host = comment
-        .execution
-        .host
-        .as_ref()
-        .map(|host| format!(" host={host}"))
-        .unwrap_or_default();
-    let _ = crate::output::line(format_args!(
-        "Concord observation: agent={} session={}{}; non-authoritative",
-        comment.execution.agent, comment.execution.session, host
-    ));
     Ok(())
 }
 
@@ -79,7 +76,11 @@ pub(in crate::dispatch) fn execution() -> Result<Execution> {
     })
 }
 
-pub(in crate::dispatch) fn render(prose: &str, execution: &Execution) -> Result<String> {
+pub(in crate::dispatch) fn render(
+    prose: &str,
+    execution: &Execution,
+    signature: Option<&Signature>,
+) -> Result<String> {
     let prose = prose.trim_end();
     if prose.trim().is_empty() {
         return Err(Error::typed(
@@ -87,12 +88,21 @@ pub(in crate::dispatch) fn render(prose: &str, execution: &Execution) -> Result<
             "Issue comment body must not be empty",
         ));
     }
-    let marker = serde_json::to_string(execution)
-        .map_err(|error| Error::typed("concord.issue.comment.encode", error.to_string()))?;
-    let body = format!(
-        "{prose}\n\n{}\n\n<!-- concord.issue-comment/v1\n{marker}\n-->",
-        card(execution)
-    );
+    let (style, card, marker) = match signature {
+        Some(signature) => {
+            if !signature.agrees(execution) {
+                return Err(Error::typed(
+                    "concord.issue.comment.signature",
+                    "execution signature disagrees with its recorded execution or public shape",
+                ));
+            }
+            ("v2", signature.html(), signature.marker())
+        }
+        None => ("v1", legacy(execution), serde_json::to_string(execution)),
+    };
+    let marker =
+        marker.map_err(|error| Error::typed("concord.issue.comment.encode", error.to_string()))?;
+    let body = format!("{prose}\n\n{card}\n\n<!-- concord.issue-comment/{style}\n{marker}\n-->");
     if body.len() > BODY {
         return Err(Error::typed(
             "concord.issue.comment.limit",
@@ -102,7 +112,7 @@ pub(in crate::dispatch) fn render(prose: &str, execution: &Execution) -> Result<
     Ok(body)
 }
 
-fn card(execution: &Execution) -> String {
+fn legacy(execution: &Execution) -> String {
     let session = &execution.session;
     let host = execution
         .host
@@ -111,12 +121,8 @@ fn card(execution: &Execution) -> String {
         .unwrap_or_default();
     let title = match execution.agent.as_str() {
         "grok-bot" => format!("**🫧 {session}** · Grok Bot"),
-        "agy" => "**Agy**".to_string(),
-        "claude" => "**Claude**".to_string(),
-        "codex" => "**Codex**".to_string(),
-        "grok" => "**Grok**".to_string(),
-        "santi" => "**Santi**".to_string(),
-        agent => format!("**`{agent}`**"),
+        agent => signature::label(agent)
+            .map_or_else(|| format!("**`{agent}`**"), |label| format!("**{label}**")),
     };
     format!("> {title}\n> concord session `{session}`{host}")
 }

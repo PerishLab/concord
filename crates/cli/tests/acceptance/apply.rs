@@ -22,12 +22,21 @@ fn declaration() {
     ];
     let scratch = tempfile::tempdir().unwrap();
     let provider = world::provider(scratch.path(), &replies);
-    let value = world::decoded(&world::invoke(
-        scratch.path(),
-        &provider,
-        "apply",
-        Some(&plan),
-    ));
+    let input = scratch.path().join("plan.json");
+    std::fs::write(&input, serde_json::to_vec(&plan).unwrap()).unwrap();
+    let value = world::decoded(
+        &world::command(scratch.path(), &provider, "apply")
+            .args(["--apply", "--input", input.to_str().unwrap()])
+            .env("CLAUDE_CODE_SESSION_ID", "claude-applying-session")
+            .env("CONCORD_AGENT_MODEL", "different-model")
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(value["acceptance"]["execution"]["agent"], "claude");
+    assert_eq!(
+        value["acceptance"]["plan"]["plan"]["signature"]["agent"],
+        "codex"
+    );
     assert_eq!(value["acceptance"]["recovery"]["step"], "complete");
     assert_eq!(
         value["acceptance"]["recovery"]["reference"]["node"],
@@ -109,6 +118,37 @@ fn creation() {
 fn repeated() {
     let page = world::page();
     let plan = world::prepared(&page, "declare", &world::intent());
+    let complete = world::retained(&page, &plan, &["acceptance:source"]);
+    let scratch = tempfile::tempdir().unwrap();
+    let provider = world::provider(scratch.path(), &[complete.clone(), complete]);
+    let value = world::decoded(&world::invoke(
+        scratch.path(),
+        &provider,
+        "apply",
+        Some(&plan),
+    ));
+    assert_eq!(value["acceptance"]["recovery"]["step"], "complete");
+    assert_eq!(
+        std::fs::read_to_string(scratch.path().join("calls")).unwrap(),
+        "2\n"
+    );
+}
+
+#[test]
+fn legacy() {
+    let page = world::page();
+    let mut plan = world::prepared(&page, "declare", &world::intent());
+    let prepared = plan["plan"].as_object_mut().unwrap();
+    prepared.remove("signature");
+    let agent = &prepared["execution"];
+    let session = agent["session"].as_str().unwrap();
+    let marker = format!("{{\"agent\":\"codex\",\"session\":\"{session}\",\"host\":null}}");
+    let body = prepared["intent"]["body"].as_str().unwrap();
+    let prose = body.split("\n\n<p align=").next().unwrap();
+    let prior = format!(
+        "{prose}\n\n> **Codex**\n> concord session `{session}`\n\n<!-- concord.issue-comment/v1\n{marker}\n-->"
+    );
+    prepared["intent"]["body"] = prior.into();
     let complete = world::retained(&page, &plan, &["acceptance:source"]);
     let scratch = tempfile::tempdir().unwrap();
     let provider = world::provider(scratch.path(), &[complete.clone(), complete]);

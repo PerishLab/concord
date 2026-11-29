@@ -8,6 +8,7 @@ use serde_json::json;
 
 pub(super) mod comment;
 mod observe;
+mod signature;
 mod transfer;
 
 const SCHEMA: &str = "concord.issue-delivery/v1";

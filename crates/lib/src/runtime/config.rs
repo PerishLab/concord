@@ -73,6 +73,13 @@ pub fn session() -> Option<String> {
     operator().map(|operator| operator.session)
 }
 
+pub fn runtime() -> (Option<String>, Option<String>) {
+    (
+        std::env::var("CONCORD_AGENT_RUNTIME_VERSION").ok(),
+        std::env::var("CONCORD_AGENT_MODEL").ok(),
+    )
+}
+
 pub fn host() -> Result<Option<String>> {
     let Some(value) = std::env::var_os("CONCORD_HOST_ID") else {
         return Ok(None);
