@@ -58,7 +58,10 @@ pub enum Command {
     },
     #[command(about = "Evaluate Issue closure readiness from current GitHub facts")]
     Ready(Relations),
-    #[command(about = "Post a Markdown Issue comment with appended execution card and marker")]
+    #[command(
+        about = "Post a Markdown Issue comment with an execution signature",
+        after_help = "The caller may supply CONCORD_AGENT_RUNTIME_VERSION and CONCORD_AGENT_MODEL as public values for the current action. Missing or malformed values are omitted."
+    )]
     Comment {
         issue: String,
         #[arg(

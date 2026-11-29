@@ -273,8 +273,12 @@ answer here.
   Each is a nonempty ASCII letter/digit or `-_.` coordinate; their combined
   `soul:strand` session is at most 512 bytes. Missing or malformed components,
   or another valid agent session alongside them, yield no unique association.
-  The existing session-shaped comment and estate records remain unchanged;
-  these caller-environment observations are never identity or authority.
+  Internal execution and estate records retain their session shape. New GitHub
+  comments carry a versioned public signature with a full declared Host ID
+  and abbreviated session. Optional public model and runtime version come
+  from the caller's current-action declarations. Acceptance preparation fixes
+  this signature to its exact body; older plans retain their original bytes.
+  These caller-environment observations are never identity or authority.
 - Grok Bot association observes `GROK_BOT_IDENTITY` as agent `grok-bot`. Its
   session is the identity: 1..=128 bytes of coordinate words joined by single
   spaces. It joins the same exactly-one-valid-session rule and is equally never

@@ -2,7 +2,7 @@ use concord_core::acceptance::{Marker, Plan, Recovery, digest};
 use concord_core::{Coordinate, Result};
 use serde::{Deserialize, Serialize};
 
-use super::super::forge::{self, Execution};
+use super::super::forge::{self, Execution, Signature};
 use super::model::{Header, Snapshot};
 
 #[derive(Deserialize, Serialize)]
@@ -20,6 +20,8 @@ pub(super) struct Prepared {
     pub review: String,
     pub intent: Plan,
     pub execution: Execution,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<Signature>,
     pub semantics: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub authority: Option<Advice>,
@@ -100,7 +102,7 @@ impl Envelope {
                 "plan review differs from its Issue basis",
             ));
         }
-        let rendered = forge::render("probe", &self.plan.execution)?;
+        let rendered = forge::render("probe", &self.plan.execution, self.plan.signature.as_ref())?;
         let suffix = rendered.strip_prefix("probe").expect("rendered probe");
         if !self.plan.intent.body()?.ends_with(suffix) {
             return Err(super::fault(

@@ -20,7 +20,7 @@ mod protocol;
 
 pub(crate) use protocol::{claim, component};
 
-pub use config::{host, session};
+pub use config::{host, runtime, session};
 pub use error::{Error, Result};
 pub use estate::{
     Admission, Agreement, Anchor, Artifact, Boundary, Change, Checkout, Claiming, Committed,

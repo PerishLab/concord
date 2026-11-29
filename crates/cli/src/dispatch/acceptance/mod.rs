@@ -28,7 +28,7 @@ pub async fn run(command: Command, output: bool) -> Result<()> {
         Command::Closing(args) => return evaluate::closing(args, output).await,
         Command::Amend(args) => prepare::run(args, prepare::Purpose::Amendment).await?,
         Command::Judge(args) => prepare::run(args, prepare::Purpose::Closure).await?,
-        Command::Apply(args) => apply::run(args).await?,
+        Command::Apply(args) => return apply::run(args, output).await,
     };
     super::emit(value, output)
 }
