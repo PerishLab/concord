@@ -119,6 +119,26 @@ fn native(coordinate: &Coordinate, timeout: u64) -> Result<Repository> {
     })
 }
 
+pub(in crate::dispatch::forge) async fn amend(
+    args: &Observe,
+    issue: &Issue,
+    body: &str,
+) -> Result<()> {
+    let client = github::client(args.timeout)
+        .map_err(|error| Error::typed("concord.settle.command", error))?;
+    let amended = github::call("issue.amend", || client.amend(&issue.node, body))
+        .map_err(amended)?
+        .value;
+    let identity = amended.id == issue.node && amended.repository.id == issue.repository;
+    if !identity || amended.state != "OPEN" || amended.body != body {
+        return Err(Error::typed(
+            "concord.settle.indeterminate",
+            "issue body update acknowledgement disagrees with the expected Issue or body",
+        ));
+    }
+    Ok(())
+}
+
 pub(in crate::dispatch::forge) async fn close(args: &Observe, issue: &Issue) -> Result<()> {
     let client = github::client(args.timeout).map_err(|error| fault("provider", error))?;
     let closed = github::call("issue.close", || client.close(&issue.node))
@@ -141,4 +161,13 @@ fn fault(kind: &str, message: impl Into<String>) -> Error {
 
 fn provider(error: runseal::github::Error) -> Error {
     fault("provider", github::describe(error))
+}
+
+fn amended(error: runseal::github::Error) -> Error {
+    let code = match error.outcome {
+        runseal::github::Outcome::Unsent => "concord.settle.command",
+        runseal::github::Outcome::Refused => "concord.settle.provider",
+        _ => "concord.settle.indeterminate",
+    };
+    Error::typed(code, github::describe(error))
 }

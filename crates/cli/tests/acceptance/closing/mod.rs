@@ -1,7 +1,10 @@
 mod diagnostics;
+mod faults;
 mod fixture;
 mod issue;
 mod server;
+mod settle;
+mod wire;
 
 use super::{evaluate::World, world};
 use crate::spawn::Server;

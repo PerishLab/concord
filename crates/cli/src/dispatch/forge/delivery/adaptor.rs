@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub(super) use github::delivery::{Client, Merge};
-pub(super) use github::identity::reference;
+pub(in crate::dispatch::forge) use github::identity::reference;
 pub(super) use github::identity::validate;
 pub(super) use github::observation::Observation;
 #[cfg(test)]
@@ -20,7 +20,7 @@ pub(super) struct Identity {
     node: String,
 }
 
-pub(super) fn select(kind: &str) -> Result<()> {
+pub(in crate::dispatch::forge) fn select(kind: &str) -> Result<()> {
     if kind != "github" {
         return Err(unsupported(format!(
             "forge {kind:?} has no qualified delivery adaptor; use --forge github for github.com"

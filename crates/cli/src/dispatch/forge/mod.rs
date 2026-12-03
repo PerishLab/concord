@@ -10,4 +10,5 @@ mod structure;
 pub(super) mod close;
 pub(super) use issue::comment::{Execution, Signature, execution, render, submit, verify};
 pub(super) use issue::run;
+pub(super) use issue::ship;
 pub(super) use readiness::conditions;

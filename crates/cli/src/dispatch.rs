@@ -64,6 +64,14 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
                 .await
                 .map(|()| Completion::Done);
         }
+        Command::Issue(args) if matches!(args.command, crate::args::issue::Command::Settle(_)) => {
+            let crate::args::issue::Command::Settle(command) = args.command else {
+                unreachable!()
+            };
+            return forge::close::settle(command, cli.json)
+                .await
+                .map(|()| Completion::Done);
+        }
         Command::Acceptance(args) => {
             return acceptance::run(args.command, cli.json)
                 .await
@@ -101,6 +109,7 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
             Dispatch {
                 activity: activity::Run::new(cli.json),
                 estate: seat.open().await.map_err(|error| loaded.absent(error))?,
+                home: &config.home,
                 json: cli.json,
                 occupancy: occupancy::Run::new(cli.json),
                 phase: config.phase.as_ref(),
@@ -123,6 +132,7 @@ struct Dispatch<'a> {
     phase: Option<&'a crate::phase::Binding>,
     activity: activity::Run,
     estate: Estate,
+    home: &'a std::path::Path,
     json: bool,
     occupancy: occupancy::Run,
 }
@@ -142,6 +152,9 @@ impl Dispatch<'_> {
             Command::Issue(args::issue::Args {
                 command: args::issue::Command::Delivery { command },
             }) => forge::delivery::run(&self.estate, command, self.json).await,
+            Command::Issue(args::issue::Args {
+                command: args::issue::Command::Ship(command),
+            }) => forge::ship(&self.estate, self.home, command, self.json).await,
             command => self.execute(command).await.map(|()| Completion::Done),
         };
         if matches!(result, Ok(Completion::Done)) {

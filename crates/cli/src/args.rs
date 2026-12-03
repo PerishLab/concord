@@ -6,6 +6,8 @@ pub(crate) mod integration;
 pub(crate) mod issue;
 pub(crate) mod member;
 pub(crate) mod project;
+pub(crate) mod settle;
+pub(crate) mod ship;
 
 use crate::skill::Args as Skill;
 use clap::{Args, Parser, Subcommand};

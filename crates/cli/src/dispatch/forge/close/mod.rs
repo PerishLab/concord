@@ -1,6 +1,11 @@
 mod diagnostic;
+mod input;
 pub(in crate::dispatch::forge) mod model;
 mod read;
+mod settle;
+mod steps;
+
+pub(in crate::dispatch) use settle::run as settle;
 
 use crate::args::close::{Command, Read};
 use concord_core::{Coordinate, Error, Result};

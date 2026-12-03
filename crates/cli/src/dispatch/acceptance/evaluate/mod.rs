@@ -10,6 +10,7 @@ mod pull;
 mod release;
 
 pub(super) use closing::run as closing;
+pub(in crate::dispatch) use release::verify as release;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub(in crate::dispatch) struct Projection {
@@ -24,6 +25,10 @@ impl Projection {
 
     pub(in crate::dispatch) fn labels(&self) -> &[String] {
         &self.snapshot.labels
+    }
+
+    pub(in crate::dispatch) fn snapshot(&self) -> &super::model::Snapshot {
+        &self.snapshot
     }
 
     pub(in crate::dispatch) fn report(&self) -> Result<concord_core::acceptance::Report> {

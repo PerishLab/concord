@@ -1,19 +1,30 @@
-use crate::dispatch::Completion;
 use concord_core::delivery::execution::{Failure, Permit};
 use concord_core::{Error, Result};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::future::Future;
 
-pub async fn run(
-    permit: Permit,
-    action: impl Future<Output = Result<Completion>>,
-) -> Result<Completion> {
+#[derive(Debug)]
+pub(in crate::dispatch::forge) enum Outcome {
+    Done(Value),
+    Pending(i64),
+}
+
+impl Outcome {
+    fn code(&self) -> i32 {
+        match self {
+            Self::Done(_) => 0,
+            Self::Pending(_) => 3,
+        }
+    }
+}
+
+pub async fn run(permit: Permit, action: impl Future<Output = Result<Outcome>>) -> Result<Outcome> {
     finish(permit.during(|| action).await)
 }
 
 fn finish(
-    output: std::result::Result<Result<Completion>, Failure<Result<Completion>>>,
-) -> Result<Completion> {
+    output: std::result::Result<Result<Outcome>, Failure<Result<Outcome>>>,
+) -> Result<Outcome> {
     match output {
         Ok(output) => output,
         Err(Failure::Release { output, error }) => {
@@ -33,10 +44,10 @@ fn finish(
     }
 }
 
-fn business(output: Result<Completion>) -> serde_json::Value {
+fn business(output: Result<Outcome>) -> serde_json::Value {
     match output {
-        Ok(completion) => {
-            json!({"exit": completion.code(), "output": "any emitted business report remains on stdout"})
+        Ok(outcome) => {
+            json!({"exit": outcome.code(), "output": "any emitted business report remains on stdout"})
         }
         Err(error) => {
             json!({"code": error.code(), "message": error.message(), "details": error.details()})
@@ -51,7 +62,7 @@ mod tests {
     #[test]
     fn release() {
         for output in [
-            Ok(Completion::Pending),
+            Ok(Outcome::Pending(7)),
             Err(Error::detailed(
                 "business.refused",
                 "preserve",

@@ -51,6 +51,21 @@ impl Estate {
         .await
     }
 
+    pub async fn delta(&self, issue: &super::super::super::Coordinate) -> Result<Vec<String>> {
+        let anchor = self.issue(issue).await?;
+        let member = self.member(issue).await?;
+        let path = self.seat(&anchor)?;
+        let source = self.source(&member)?;
+        let head = git::at(&path).head()?;
+        let origin = git::at(&source).head()?;
+        let base = git::at(&path).merge(&head, &origin)?;
+        let paths = git::at(&path).delta(&base, &head)?;
+        if paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        crate::claim::normalize(&paths)
+    }
+
     pub async fn narrow(&self, request: &Narrowing) -> Result<Change> {
         self.update(Edit {
             issue: &request.issue,

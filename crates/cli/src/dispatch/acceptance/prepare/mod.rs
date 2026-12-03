@@ -74,6 +74,45 @@ pub(super) async fn run(args: Prepare, purpose: Purpose) -> Result<Value> {
     Ok(json!({"plan": prepared}))
 }
 
+pub(in crate::dispatch) fn compose(
+    snapshot: &super::model::Snapshot,
+    prose: &str,
+    marker: Marker,
+    execution: forge::Execution,
+) -> Result<super::plan::Envelope> {
+    if prose.trim().is_empty() {
+        return Err(super::fault(
+            "prose",
+            "acceptance preparation requires explanatory prose",
+        ));
+    }
+    if snapshot.header.state != "OPEN" {
+        return Err(super::fault(
+            "closed",
+            "acceptance preparation requires an open Issue",
+        ));
+    }
+    super::plan::review(&marker, &snapshot.header.body)?;
+    let text = format!("{}\n\n{}", prose.trim_end(), marker.render()?);
+    let signature = forge::Signature::capture(&execution);
+    let body = forge::render(&text, &execution, Some(&signature))?;
+    let intent = Plan::prepare(marker, body, &snapshot.labels, &snapshot.comments())?;
+    let prepared = Prepared {
+        schema: "concord.acceptance-plan/v1".into(),
+        review: snapshot.review()?,
+        issue: snapshot.header.clone(),
+        intent,
+        execution,
+        signature: Some(signature),
+        authority: None,
+        semantics: "prepared attestation only; no provider write, readiness proof or authenticated identity".into(),
+    };
+    Ok(super::plan::Envelope {
+        version: 1,
+        plan: prepared,
+    })
+}
+
 fn validate(intent: &Intent, purpose: Purpose) -> Result<()> {
     if intent.prose.trim().is_empty() {
         return Err(super::fault(
