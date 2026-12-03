@@ -3,7 +3,7 @@ use concord_core::{Coordinate, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(super) struct Header {
+pub(in crate::dispatch) struct Header {
     pub node: String,
     pub repository: String,
     pub coordinate: Coordinate,
@@ -14,7 +14,7 @@ pub(super) struct Header {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(super) struct Entry {
+pub(in crate::dispatch) struct Entry {
     #[serde(rename = "id")]
     pub node: String,
     pub body: String,
@@ -22,7 +22,7 @@ pub(super) struct Entry {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub(super) struct Snapshot {
+pub(in crate::dispatch) struct Snapshot {
     pub header: Header,
     pub labels: Vec<String>,
     pub entries: Vec<Entry>,

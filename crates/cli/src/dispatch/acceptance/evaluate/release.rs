@@ -23,6 +23,15 @@ pub(super) async fn read(args: &Observe, header: &Header, history: &History) -> 
     else {
         return Ok(fact(Verdict::Unknown, "no current release review"));
     };
+    verify(args, header, release, *verification).await
+}
+
+pub(in crate::dispatch) async fn verify(
+    args: &Observe,
+    header: &Header,
+    release: &Release,
+    verification: Verification,
+) -> Result<Fact> {
     let first = manifest(args, header).await?;
     let authority = first
         .as_ref()
@@ -61,7 +70,7 @@ pub(super) async fn read(args: &Observe, header: &Header, history: &History) -> 
             "release authority changed during evaluation",
         ));
     }
-    Ok(assess(release, *verification, observed))
+    Ok(assess(release, verification, observed))
 }
 
 fn reconcile(

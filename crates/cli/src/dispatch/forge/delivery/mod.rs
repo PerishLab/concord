@@ -1,9 +1,9 @@
-mod adaptor;
+pub(in crate::dispatch::forge) mod adaptor;
 mod branches;
 mod execution;
-mod flow;
+pub(in crate::dispatch::forge) mod flow;
 pub(super) mod git;
-mod handoff;
+pub(in crate::dispatch::forge) mod handoff;
 mod progress;
 pub(super) mod pull;
 mod settle;

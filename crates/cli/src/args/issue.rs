@@ -14,6 +14,10 @@ pub enum Command {
         #[command(subcommand)]
         command: super::close::Command,
     },
+    #[command(about = "Post-commit delivery hot path: narrow, prove, prepare and land", long_about = super::ship::HELP)]
+    Ship(super::ship::Args),
+    #[command(about = "Post-merge/release closure hot path: checklist, judge and close", long_about = super::settle::HELP)]
+    Settle(super::settle::Args),
     #[command(
         about = "Explicit native Issue Phase operations; requires [phase] owner/organization/field and [phase.options] exact native IDs; no stored values or history"
     )]
@@ -246,6 +250,8 @@ impl Command {
         match self {
             Self::Bootstrap => "issue.bootstrap",
             Self::Close { command } => command.name(),
+            Self::Ship(_) => "issue.ship",
+            Self::Settle(_) => "issue.settle",
             Self::Phase { command } => command.name(),
             Self::Brief { .. } => "issue.brief",
             Self::Preflight { command } => command.name(),

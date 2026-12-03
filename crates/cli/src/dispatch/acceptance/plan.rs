@@ -7,14 +7,14 @@ use super::model::{Header, Snapshot};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Envelope {
+pub(in crate::dispatch) struct Envelope {
     pub version: u32,
     pub plan: Prepared,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Prepared {
+pub(in crate::dispatch) struct Prepared {
     pub schema: String,
     pub issue: Header,
     pub review: String,
@@ -29,7 +29,7 @@ pub(super) struct Prepared {
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum Status {
+pub(in crate::dispatch) enum Status {
     Declared,
     Missing,
     Invalid,
@@ -57,7 +57,7 @@ impl Status {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Advice {
+pub(in crate::dispatch) struct Advice {
     pub repository: String,
     pub manifest: Option<String>,
     pub status: Status,

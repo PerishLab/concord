@@ -1,4 +1,4 @@
-use concord_core::acceptance::{checkboxes, sections};
+use concord_core::acceptance::{check, checkboxes, sections};
 
 #[test]
 fn markup() {
@@ -85,4 +85,30 @@ fn precedence() {
     assert!(!parsed.contains_key("intro"));
     assert!(!parsed.contains_key("detail"));
     assert_eq!(parsed["outcome"], "actual\n### Detail\nkept");
+}
+
+#[test]
+fn checklist() {
+    let body = "## Outcome\r\n- [ ] outside\r\n\r\n## Acceptance\r\n- [ ] first\r\n- [x] done\r\n  - [ ] nested\r\n```md\r\n- [ ] fenced\r\n```\r\n> - [ ] quoted\r\n\r\n## Non-goals\r\n- [ ] untouched\r\n";
+    let (updated, count) = check(body);
+    assert_eq!(count, 2);
+    assert!(updated.contains("## Outcome\r\n- [ ] outside\r\n"));
+    assert!(updated.contains("## Acceptance\r\n- [x] first\r\n- [x] done\r\n  - [x] nested\r\n"));
+    assert!(updated.contains("```md\r\n- [ ] fenced\r\n```"));
+    assert!(updated.contains("> - [ ] quoted"));
+    assert!(updated.contains("## Non-goals\r\n- [ ] untouched\r\n"));
+    assert_eq!(checkboxes(&sections(&updated)["acceptance"]), (3, 0));
+    let (again, zero) = check(&updated);
+    assert_eq!(zero, 0);
+    assert_eq!(again, updated);
+
+    let form = "### Outcome\nForm\n\n### Acceptance\n- [ ] one\n- [ ] two\n\n### Non-goals\nNone\n";
+    let (settled, changed) = check(form);
+    assert_eq!(changed, 2);
+    assert_eq!(checkboxes(&sections(&settled)["acceptance"]), (2, 0));
+
+    let repeated = "## Acceptance\n- [ ] first\n## Acceptance\n- [ ] second\n";
+    let (kept, skipped) = check(repeated);
+    assert_eq!(skipped, 0);
+    assert_eq!(kept, repeated);
 }

@@ -115,6 +115,11 @@ fn issue(command: &args::issue::Command) -> Option<Vec<Seed<'_>>> {
             Seed::Member(issue),
             Seed::Surfaces(issue, None),
         ]),
+        args::issue::Command::Ship(args) => Some(vec![
+            Seed::Issue(&args.issue),
+            Seed::Member(&args.issue),
+            Seed::Surfaces(&args.issue, None),
+        ]),
         _ => None,
     }
 }

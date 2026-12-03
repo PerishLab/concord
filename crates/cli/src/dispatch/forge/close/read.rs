@@ -1,7 +1,14 @@
 use super::{fault, model::Observation};
 use crate::args::close::Observe;
+use crate::dispatch::acceptance::Snapshot;
 use crate::dispatch::forge::github::lifecycle;
 use concord_core::{Coordinate, Result};
+
+pub(super) struct Detailed {
+    pub observation: Observation,
+    pub body: String,
+    pub snapshot: Snapshot,
+}
 
 pub(super) struct Reader<'a> {
     pub args: &'a Observe,
@@ -10,6 +17,10 @@ pub(super) struct Reader<'a> {
 
 impl Reader<'_> {
     pub async fn observe(&self) -> Result<Observation> {
+        self.inspect().await.map(|detailed| detailed.observation)
+    }
+
+    pub async fn inspect(&self) -> Result<Detailed> {
         let before = lifecycle::read(self.args, &self.coordinate).await?;
         before.issue.ordinary()?;
         let args = crate::args::acceptance::Observe {
@@ -28,11 +39,24 @@ impl Reader<'_> {
                 "Issue and acceptance basis changed during closure observation",
             ));
         }
-        Ok(Observation {
-            issue: after.issue,
-            labels: reviewed.labels().to_vec(),
-            acceptance: reviewed.evaluation,
+        let snapshot = reviewed.snapshot().clone();
+        Ok(Detailed {
+            observation: Observation {
+                issue: after.issue,
+                labels: reviewed.labels().to_vec(),
+                acceptance: reviewed.evaluation,
+            },
+            body: after.body,
+            snapshot,
         })
+    }
+
+    pub async fn head(&self) -> Result<lifecycle::Observed> {
+        lifecycle::read(self.args, &self.coordinate).await
+    }
+
+    pub async fn amend(&self, issue: &super::model::Issue, body: &str) -> Result<()> {
+        lifecycle::amend(self.args, issue, body).await
     }
 
     pub async fn close(&self, issue: &super::model::Issue) -> Result<()> {

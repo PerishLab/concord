@@ -8,8 +8,11 @@ use serde_json::json;
 
 pub(super) mod comment;
 mod observe;
+mod ship;
 mod signature;
 mod transfer;
+
+pub(in crate::dispatch) use ship::run as ship;
 
 const SCHEMA: &str = "concord.issue-delivery/v1";
 const SHAPE: &str = r#"{"schema":"concord.issue-delivery/v1","anchor":{"key":1,"node":"I_node","owner":"PerishLab","repository":"concord","number":25,"revision":0},"observation":{"node":"I_node","stable":"R_node","owner":"PerishLab","repository":"concord","number":25,"url":"https://github.com/PerishLab/concord/issues/25","state":"open","kind":"Feature","updated":"2026-09-27T00:00:00Z","seen":0}}"#;
@@ -30,6 +33,8 @@ pub async fn run(
 ) -> Result<()> {
     match command {
         Command::Close { .. } => unreachable!("handled before estate open"),
+        Command::Settle(_) => unreachable!("handled before estate open"),
+        Command::Ship(_) => unreachable!("ship completion is handled by dispatch"),
         Command::Phase { .. } => unreachable!("handled before estate open"),
         Command::Bootstrap => unreachable!("handled before estate open"),
         Command::Brief {

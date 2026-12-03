@@ -7,6 +7,92 @@ use super::model::Snapshot;
 use super::plan::Envelope;
 use crate::args::acceptance::{Apply, Observe};
 
+pub(in crate::dispatch) async fn publish(
+    args: &Observe,
+    plan: &Envelope,
+) -> Result<concord_core::acceptance::Reference> {
+    plan.validate(&Coordinate::parse(&args.issue)?)?;
+    let snapshot = super::observe(args).await?;
+    let blocking: Vec<_> = snapshot
+        .labels
+        .iter()
+        .filter(|label| label.starts_with("needs:"))
+        .cloned()
+        .collect();
+    if !blocking.is_empty() {
+        return Err(Error::typed(
+            "concord.issue.close.needs",
+            format!(
+                "resolve the operated Issue's needs labels before publishing closure: {}",
+                blocking.join(", ")
+            ),
+        ));
+    }
+    let recovery = plan.recover(&snapshot)?;
+    if recovery.step != Step::Publish {
+        return Err(Error::typed(
+            "concord.settle.drift",
+            "acceptance history changed before closure publication; no write was attempted",
+        ));
+    }
+    let body = plan.plan.intent.body()?;
+    let reply = forge::submit(&snapshot.header.node, body, args.timeout)
+        .await
+        .map_err(|error| {
+            if error.code() == "concord.issue.comment.command" {
+                error
+            } else {
+                indeterminate(args, "acceptance", error)
+            }
+        })?;
+    forge::verify(&snapshot.header.coordinate, body, &reply)
+        .map_err(|error| indeterminate(args, "acceptance-acknowledgement", error))?;
+    let confirmed = super::observe(args)
+        .await
+        .map_err(|error| indeterminate(args, "acceptance-confirmation", error))?;
+    let settled = plan
+        .recover(&confirmed)
+        .map_err(|error| indeterminate(args, "acceptance-confirmation", error))?;
+    if settled.step != Step::Complete {
+        return Err(indeterminate(
+            args,
+            "acceptance-confirmation",
+            super::fault(
+                "disagreement",
+                "published acceptance closure did not settle completely",
+            ),
+        ));
+    }
+    settled.reference.ok_or_else(|| {
+        indeterminate(
+            args,
+            "acceptance-confirmation",
+            super::fault(
+                "disagreement",
+                "published acceptance closure reference is absent",
+            ),
+        )
+    })
+}
+
+fn indeterminate(args: &Observe, stage: &str, error: Error) -> Error {
+    let command = format!("concord acceptance show {}", args.issue);
+    Error::detailed(
+        "concord.settle.indeterminate",
+        format!(
+            "acceptance closure write did not confirm ({}); stop without replay and inspect with: {command}",
+            error.message()
+        ),
+        json!({
+            "outcome": "unknown",
+            "attempted": true,
+            "stage": stage,
+            "cause_code": error.code(),
+            "recovery": command,
+        }),
+    )
+}
+
 pub(super) async fn run(args: Apply, json: bool) -> Result<()> {
     if !args.apply {
         return Err(super::fault(

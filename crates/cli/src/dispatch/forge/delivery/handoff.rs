@@ -26,14 +26,15 @@ pub struct Parameters<'a> {
     pub timeout: u64,
 }
 
+pub(in crate::dispatch::forge) fn envelope(plan: &delivery::Plan) -> Value {
+    json!({"version": 2, "forge": adaptor::Identity::of(plan), "plan": plan})
+}
+
 pub async fn prepare(estate: &Estate, parameters: Parameters<'_>, output: bool) -> Result<()> {
     let prepared = request(estate, &parameters).await;
     match prepared {
         Ok(plan) => {
-            crate::output::value(
-                json!({"version": 2, "forge": adaptor::Identity::of(&plan), "plan": plan}),
-                output,
-            );
+            crate::output::value(envelope(&plan), output);
             Ok(())
         }
         Err(error) if parameters.carry => emit(json!({"error": Refusal::capture(&error)}), output),
@@ -41,7 +42,10 @@ pub async fn prepare(estate: &Estate, parameters: Parameters<'_>, output: bool) 
     }
 }
 
-async fn request(estate: &Estate, parameters: &Parameters<'_>) -> Result<delivery::Plan> {
+pub(in crate::dispatch::forge) async fn request(
+    estate: &Estate,
+    parameters: &Parameters<'_>,
+) -> Result<delivery::Plan> {
     let review = parameters
         .review
         .map(|path| crate::dispatch::input::read(path, delivery::Review::SHAPE))

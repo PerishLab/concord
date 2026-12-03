@@ -8,7 +8,10 @@ mod plan;
 mod prepare;
 mod read;
 
-pub(super) use evaluate::read as review;
+pub(super) use apply::publish;
+pub(super) use evaluate::{read as review, release};
+pub(super) use model::Snapshot;
+pub(super) use prepare::compose;
 
 use crate::args::acceptance::{Command, Observe};
 use concord_core::acceptance::History;

@@ -1,4 +1,5 @@
 use super::adaptor;
+pub(in crate::dispatch::forge) use super::execution::Outcome;
 use super::{SHAPE, branches, handoff::Refusal, pull, settle, version};
 use crate::args::issue::Delivery;
 use crate::dispatch::{Completion, emit, input};
@@ -73,6 +74,18 @@ pub async fn land(estate: &Estate, command: Delivery, output: bool) -> Result<Co
             "land authority does not match the explicitly prepared plan",
         ));
     }
+    match execute(estate, plan.clone(), blocking, timeout).await? {
+        Outcome::Done(report) => emit(report, output).map(|()| Completion::Done),
+        Outcome::Pending(pull) => super::progress::pending(&plan, pull, output),
+    }
+}
+
+pub(in crate::dispatch::forge) async fn execute(
+    estate: &Estate,
+    plan: delivery::Plan,
+    blocking: bool,
+    timeout: u64,
+) -> Result<Outcome> {
     let permit = delivery::execution::acquire(estate, &plan).await?;
     let flow = Flow {
         estate,
@@ -81,19 +94,19 @@ pub async fn land(estate: &Estate, command: Delivery, output: bool) -> Result<Co
     };
     super::execution::run(permit, async {
         let mut wait = settle::Wait::new();
-        while let Some(pull) = flow.apply(output).await? {
-            if !blocking {
-                return super::progress::pending(&flow.plan, pull, output);
+        loop {
+            match flow.apply().await? {
+                Outcome::Done(report) => return Ok(Outcome::Done(report)),
+                Outcome::Pending(pull) if !blocking => return Ok(Outcome::Pending(pull)),
+                Outcome::Pending(pull) => settle::wait(&mut flow.client(), pull, &mut wait).await?,
             }
-            settle::wait(&mut flow.client(), pull, &mut wait).await?;
         }
-        Ok(Completion::Done)
     })
     .await
 }
 
 impl Flow<'_> {
-    async fn apply(&self, output: bool) -> Result<Option<i64>> {
+    async fn apply(&self) -> Result<Outcome> {
         let integration = self.plan.member.integration.guard(self.estate)?;
         let observed = self.observe().await?;
         let mut resumed = self.reenter(&observed.snapshot).await?;
@@ -132,7 +145,7 @@ impl Flow<'_> {
             super::progress::active(&resumed)?;
             if provider.pending(held.number).await? {
                 self.mutation(Check::Confirm).await?;
-                return Ok(Some(held.number));
+                return Ok(Outcome::Pending(held.number));
             }
             self.mutation(Check::Execute).await?;
             provider.mark(self.plan.authority.mode()).await?;
@@ -142,7 +155,7 @@ impl Flow<'_> {
             held = provider.view(held.number).await?;
             match attempted {
                 _ if held.state == pull::State::Merged => {}
-                Ok(pull::Merge::Pending) => return Ok(Some(held.number)),
+                Ok(pull::Merge::Pending) => return Ok(Outcome::Pending(held.number)),
                 Ok(pull::Merge::Merged) => {}
                 Err(error) => return Err(error),
             }
@@ -179,22 +192,18 @@ impl Flow<'_> {
             )
             .await?;
         let report = provider.report(held);
-        emit(
-            json!({
-                "schema": "concord.issue-delivery-land/v3",
-                "issue": self.plan.issue,
-                "revision": completion.revision,
-                "pull": report.pull,
-                "candidate": report.candidate,
-                "merge": merge,
-                "integration": {"head": completion.head},
-                "released": completion.released,
-                "retired": completion.retired,
-                "merged": true,
-            }),
-            output,
-        )
-        .map(|_| None)
+        Ok(Outcome::Done(json!({
+            "schema": "concord.issue-delivery-land/v3",
+            "issue": self.plan.issue,
+            "revision": completion.revision,
+            "pull": report.pull,
+            "candidate": report.candidate,
+            "merge": merge,
+            "integration": {"head": completion.head},
+            "released": completion.released,
+            "retired": completion.retired,
+            "merged": true,
+        })))
     }
 
     async fn reenter(&self, snapshot: &Snapshot) -> Result<Resume> {
