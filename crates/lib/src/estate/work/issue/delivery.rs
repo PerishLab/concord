@@ -69,7 +69,7 @@ pub struct Member {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct Ready {
+pub struct Validation {
     pub schema: String,
     pub plan: Plan,
     pub preparation: Preparation,
@@ -77,7 +77,7 @@ pub struct Ready {
     pub reference: Option<Reference>,
 }
 
-struct Context {
+struct Custody {
     issue: super::super::super::Coordinate,
     node: String,
     revision: i64,
@@ -119,7 +119,7 @@ pub async fn revalidate<A: Authorities>(
     plan: &Plan,
     (snapshot, observed): (&plumb::delivery::Snapshot, u64),
     check: Check,
-) -> Result<Ready> {
+) -> Result<Validation> {
     let resumed = resume::<A>(estate, plan, snapshot).await?;
     if resumed.released {
         return Err(Error::typed(
@@ -129,7 +129,7 @@ pub async fn revalidate<A: Authorities>(
     }
     let context = context(estate, &plan.issue, resumed.revision).await?;
     engine::revalidate::<A>(&context, plan, (snapshot, observed), check)?;
-    Ok(Ready {
+    Ok(Validation {
         schema: READY.to_string(),
         plan: plan.clone(),
         preparation: plan.delivery.preparation(),
@@ -142,7 +142,7 @@ async fn context(
     estate: &Estate,
     issue: &super::super::super::Coordinate,
     revision: i64,
-) -> Result<Context> {
+) -> Result<Custody> {
     estate.agreed(Scope::Issue(issue)).await?;
     let anchor = estate.issue(issue).await?;
     stale(anchor.revision, revision)?;
@@ -156,7 +156,7 @@ async fn context(
     let path = estate.seat(&anchor)?;
     let source = estate.source(&member)?;
     agreement(&source, &path, &member, &boundary)?;
-    Ok(Context {
+    Ok(Custody {
         issue: anchor.coordinate,
         node: anchor.node,
         revision: anchor.revision,
@@ -166,7 +166,7 @@ async fn context(
     })
 }
 
-fn agree(context: &Context, snapshot: &plumb::delivery::Snapshot) -> Result<()> {
+fn agree(context: &Custody, snapshot: &plumb::delivery::Snapshot) -> Result<()> {
     let coordinate = format!(
         "{}/{}#{}",
         context.issue.owner, context.issue.repository, context.issue.number
@@ -188,7 +188,7 @@ fn issue(coordinate: String) -> Error {
     )
 }
 
-fn narrative(context: &Context, request: &Request) -> Result<plumb::delivery::Narrative> {
+fn narrative(context: &Custody, request: &Request) -> Result<plumb::delivery::Narrative> {
     let outcome = request.outcome.trim();
     if outcome.is_empty() {
         return Err(Error::typed(

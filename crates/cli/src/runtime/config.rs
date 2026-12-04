@@ -1,4 +1,4 @@
-mod legacy;
+mod selector;
 
 use concord_core::{Error, Result};
 use radicula_config::Cascade;
@@ -54,7 +54,7 @@ impl Config {
         home: Option<&Path>,
         releases: Option<&str>,
     ) -> Result<Loaded> {
-        legacy::environment()?;
+        selector::environment()?;
         if root.is_some() {
             return Err(Error::typed(
                 "concord.config.legacy",
@@ -65,7 +65,7 @@ impl Config {
         let mut config = Self::default();
         let mut source = Source::Default;
         if let Some(file) = &file {
-            let seen = legacy::load(&file.path)?;
+            let seen = selector::load(&file.path)?;
             if seen.home.is_some() {
                 source = Source::Config(file.clone());
             }

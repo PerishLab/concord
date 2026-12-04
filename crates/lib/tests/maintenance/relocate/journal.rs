@@ -1,4 +1,4 @@
-use super::{Intent, Ready, Relocate, Result, files, payload, refuse};
+use super::{Intent, Relocate, Result, Snapshot, files, payload, refuse};
 use radicula_lock::{
     Policy, Wait,
     file::{Gate, Permit},
@@ -60,7 +60,7 @@ pub(super) fn intent(source: &Path, home: &Path) -> Result<Intent> {
     Ok(value)
 }
 
-impl Ready {
+impl Snapshot {
     pub(super) fn read(home: &Path) -> Result<Self> {
         read(&root(home).join("ready.json"))
     }

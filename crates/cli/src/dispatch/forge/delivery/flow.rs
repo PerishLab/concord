@@ -1,8 +1,8 @@
 use super::adaptor;
 pub(in crate::dispatch::forge) use super::execution::Outcome;
 use super::{SHAPE, branches, handoff::Refusal, pull, settle, version};
-use crate::args::issue::Delivery;
 use crate::dispatch::{Completion, emit, input};
+use crate::grammar::issue::Delivery;
 use concord_core::authority::Plumb;
 use concord_core::delivery::{Check, Preparation, Resume, recall, resume};
 use concord_core::{Coordinate, Declaration, Error, Estate, Result, delivery};
@@ -243,7 +243,7 @@ impl Flow<'_> {
         }
     }
 
-    async fn mutation(&self, check: Check) -> Result<delivery::Ready> {
+    async fn mutation(&self, check: Check) -> Result<delivery::Validation> {
         pull::fetch(&self.plan.delivery.root).await?;
         pull::sync(
             &self.plan.delivery.root,

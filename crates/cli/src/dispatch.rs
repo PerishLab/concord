@@ -8,8 +8,8 @@ mod integration;
 mod member;
 mod occupancy;
 
-use crate::args::{self, Command};
 use crate::config::Config;
+use crate::grammar::{self, Command};
 use crate::{output, skill};
 use concord_core::{Estate, Result, Seat};
 use serde_json::json;
@@ -30,7 +30,7 @@ impl Completion {
 }
 
 #[locus::trace(with = plumb::observation::view())]
-pub async fn run(cli: args::Cli) -> Result<Completion> {
+pub async fn run(cli: grammar::Cli) -> Result<Completion> {
     if let Command::Cookbook(args) = &cli.command {
         return output::cookbook::run(args.code.as_deref(), cli.json).map(|()| Completion::Done);
     }
@@ -38,7 +38,7 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
         member::supported(&args.command)?;
     }
     if let Command::Config(config) = &cli.command
-        && matches!(config.command, args::Configure::Path)
+        && matches!(config.command, grammar::Configure::Path)
     {
         output::value(
             json!(Config::path(cli.config.as_deref())?.display().to_string()),
@@ -55,17 +55,19 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
     let config = loaded.config();
     let command = match cli.command {
         Command::Issue(args)
-            if matches!(args.command, crate::args::issue::Command::Close { .. }) =>
+            if matches!(args.command, crate::grammar::issue::Command::Close { .. }) =>
         {
-            let crate::args::issue::Command::Close { command } = args.command else {
+            let crate::grammar::issue::Command::Close { command } = args.command else {
                 unreachable!()
             };
             return forge::close::run(command, cli.json)
                 .await
                 .map(|()| Completion::Done);
         }
-        Command::Issue(args) if matches!(args.command, crate::args::issue::Command::Settle(_)) => {
-            let crate::args::issue::Command::Settle(command) = args.command else {
+        Command::Issue(args)
+            if matches!(args.command, crate::grammar::issue::Command::Settle(_)) =>
+        {
+            let crate::grammar::issue::Command::Settle(command) = args.command else {
                 unreachable!()
             };
             return forge::close::settle(command, cli.json)
@@ -83,9 +85,9 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
                 .map(|()| Completion::Done);
         }
         Command::Issue(args)
-            if matches!(args.command, crate::args::issue::Command::Phase { .. }) =>
+            if matches!(args.command, crate::grammar::issue::Command::Phase { .. }) =>
         {
-            let crate::args::issue::Command::Phase { command } = args.command else {
+            let crate::grammar::issue::Command::Phase { command } = args.command else {
                 unreachable!()
             };
             return crate::phase::run(command, config.phase.as_ref(), cli.json)
@@ -102,7 +104,9 @@ pub async fn run(cli: args::Cli) -> Result<Completion> {
     };
     let seat = Seat::new(&config.home);
     match command {
-        Command::Issue(args) if matches!(args.command, crate::args::issue::Command::Bootstrap) => {
+        Command::Issue(args)
+            if matches!(args.command, crate::grammar::issue::Command::Bootstrap) =>
+        {
             bootstrap(&seat, cli.json).await.map(|()| Completion::Done)
         }
         command => {
@@ -149,11 +153,11 @@ impl Dispatch<'_> {
             }
         }
         let result = match command {
-            Command::Issue(args::issue::Args {
-                command: args::issue::Command::Delivery { command },
+            Command::Issue(grammar::Issue {
+                command: grammar::issue::Command::Delivery { command },
             }) => forge::delivery::run(&self.estate, command, self.json).await,
-            Command::Issue(args::issue::Args {
-                command: args::issue::Command::Ship(command),
+            Command::Issue(grammar::Issue {
+                command: grammar::issue::Command::Ship(command),
             }) => forge::ship(&self.estate, self.home, command, self.json).await,
             command => self.execute(command).await.map(|()| Completion::Done),
         };

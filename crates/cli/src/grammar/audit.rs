@@ -1,2 +1,2 @@
 #[derive(clap::Args)]
-pub struct Args {}
+pub struct Audit {}

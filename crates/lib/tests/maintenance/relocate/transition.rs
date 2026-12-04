@@ -1,5 +1,5 @@
 use super::{
-    Intent, Ready, Relocate, Result, Seat, control, files, git, journal, member, receipt, refuse,
+    Intent, Relocate, Result, Seat, Snapshot, control, files, git, journal, member, receipt, refuse,
 };
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -64,7 +64,7 @@ impl Relocate {
             staged.join("workspace/sudo"),
             journal::possession(&self.home),
         )?;
-        let ready = Ready {
+        let ready = Snapshot {
             space,
             files: control::inventory(&staged.join("workspace"))?,
             members,
@@ -78,7 +78,7 @@ impl Relocate {
     pub(super) async fn activate(&self) -> Result<()> {
         let intent = journal::intent(&self.source, &self.home)?;
         journal::controls(&intent)?;
-        let ready = super::Ready::read(&self.home)?;
+        let ready = super::Snapshot::read(&self.home)?;
         let workspace = self.home.join("workspace");
         let staged = journal::stage(&self.home);
         if !workspace.try_exists()? {
@@ -166,7 +166,7 @@ impl Relocate {
             return Ok(());
         }
         let intent = journal::intent(&self.source, &self.home)?;
-        let ready = super::Ready::read(&self.home)?;
+        let ready = super::Snapshot::read(&self.home)?;
         control::validate(&self.home, &ready).await?;
         control::authority(&intent, &self.home.join("workspace/sudo"))?;
         control::absent(&journal::possession(&self.home))?;

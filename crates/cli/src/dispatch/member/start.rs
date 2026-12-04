@@ -16,7 +16,8 @@ pub(super) struct Reply {
     pub kind: String,
     leaves: usize,
     truncated: bool,
-    rulesets: Vec<Ruleset>,
+    #[serde(rename = "rulesets")]
+    protections: Vec<Protection>,
     labels: Labels,
 }
 
@@ -29,7 +30,7 @@ struct Labels {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Ruleset {
+struct Protection {
     enforcement: String,
     target: String,
     include: Vec<String>,
@@ -47,7 +48,8 @@ struct Raw {
     #[serde(rename = "defaultBranchRef")]
     branch: Option<Named>,
     issue: Option<Ticket>,
-    rulesets: Connection<Policy>,
+    #[serde(rename = "rulesets")]
+    protections: Connection<Policy>,
 }
 
 #[derive(Deserialize)]
@@ -144,8 +146,8 @@ pub(super) async fn observe(issue: &Coordinate, timeout: u64) -> Result<Reply> {
         state: observed.state,
         kind: observed.kind.map(|kind| kind.name).unwrap_or_default(),
         leaves: observed.summary.total,
-        truncated: raw.rulesets.page.more,
-        rulesets: raw.rulesets.nodes.into_iter().map(ruleset).collect(),
+        truncated: raw.protections.page.more,
+        protections: raw.protections.nodes.into_iter().map(protection).collect(),
         labels: Labels {
             names: observed
                 .labels
@@ -159,9 +161,9 @@ pub(super) async fn observe(issue: &Coordinate, timeout: u64) -> Result<Reply> {
     shape(issue, reply)
 }
 
-fn ruleset(raw: Policy) -> Ruleset {
+fn protection(raw: Policy) -> Protection {
     let refs = raw.conditions.and_then(|conditions| conditions.refs);
-    Ruleset {
+    Protection {
         enforcement: raw.enforcement,
         target: raw.target,
         include: refs
@@ -217,13 +219,18 @@ fn shape(issue: &Coordinate, reply: Reply) -> Result<Reply> {
             "GitHub repository default branch must be main",
         ));
     }
-    if reply.truncated || reply.rulesets.iter().any(|ruleset| ruleset.truncated) {
+    if reply.truncated
+        || reply
+            .protections
+            .iter()
+            .any(|protection| protection.truncated)
+    {
         return Err(fault(
             "truncated",
             "GitHub repository rules observation was truncated",
         ));
     }
-    if !reply.rulesets.iter().any(protected) {
+    if !reply.protections.iter().any(protected) {
         return Err(fault(
             "rules",
             "effective main rules must require pull requests and block deletion and force pushes without bypass",
@@ -232,21 +239,21 @@ fn shape(issue: &Coordinate, reply: Reply) -> Result<Reply> {
     Ok(reply)
 }
 
-fn protected(ruleset: &Ruleset) -> bool {
+fn protected(protection: &Protection) -> bool {
     let required = ["DELETION", "NON_FAST_FORWARD", "PULL_REQUEST"];
-    if ruleset.enforcement != "ACTIVE" || ruleset.target != "BRANCH" {
+    if protection.enforcement != "ACTIVE" || protection.target != "BRANCH" {
         return false;
     }
-    let main = ruleset
+    let main = protection
         .include
         .iter()
         .any(|value| matches!(value.as_str(), "~DEFAULT_BRANCH" | "refs/heads/main"));
-    if !main || !ruleset.exclude.is_empty() || ruleset.bypass != 0 {
+    if !main || !protection.exclude.is_empty() || protection.bypass != 0 {
         return false;
     }
     required
         .iter()
-        .all(|wanted| ruleset.rules.iter().any(|found| found == wanted))
+        .all(|wanted| protection.rules.iter().any(|found| found == wanted))
 }
 
 fn needs(names: &[String]) -> Result<()> {

@@ -50,7 +50,7 @@ impl Projection {
                 serde_json::json!({"kind": kind, "section": section}),
             )
         })?;
-        let args = crate::args::acceptance::Observe {
+        let args = crate::grammar::acceptance::Observe {
             issue: format!(
                 "{}/{}#{}",
                 coordinate.owner, coordinate.repository, coordinate.number

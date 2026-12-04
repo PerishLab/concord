@@ -103,19 +103,19 @@ impl Drop for Server {
 }
 
 impl Server {
-    pub(super) fn start(handler: impl Fn(Request) -> Reply + Send + Sync + 'static) -> Self {
+    pub(super) fn start(respond: impl Fn(Request) -> Reply + Send + Sync + 'static) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
         let address = listener.local_addr().expect("loopback address");
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
-        let handler = Arc::new(handler);
+        let respond = Arc::new(respond);
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 if flag.load(Ordering::SeqCst) {
                     break;
                 }
-                let handler = Arc::clone(&handler);
-                std::thread::spawn(move || serve(stream, &*handler));
+                let respond = Arc::clone(&respond);
+                std::thread::spawn(move || serve(stream, &*respond));
             }
         });
         Self { address, stop }
@@ -132,11 +132,11 @@ impl Server {
     }
 }
 
-fn serve(mut stream: TcpStream, handler: &(dyn Fn(Request) -> Reply + Send + Sync)) {
+fn serve(mut stream: TcpStream, respond: &(dyn Fn(Request) -> Reply + Send + Sync)) {
     let Some(request) = read(&mut stream) else {
         return;
     };
-    let reply = handler(request);
+    let reply = respond(request);
     let mut head = format!(
         "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
         reply.status,

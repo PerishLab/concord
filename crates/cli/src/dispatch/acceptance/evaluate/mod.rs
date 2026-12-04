@@ -2,7 +2,7 @@ use concord_core::Result;
 use concord_core::acceptance::{Check, Evaluation, Fact, History, Observation, Verdict};
 use serde_json::{Value, json};
 
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 use serde::Serialize;
 
 mod closing;
@@ -129,7 +129,7 @@ pub(in crate::dispatch) async fn read(args: &Observe) -> Result<Projection> {
     let freshness = match (&history.declaration, &history.closure) {
         (Some(declaration), Some(closure)) => {
             let reader = super::freshness::Reader {
-                args,
+                observe: args,
                 snapshot: &snapshot,
                 declaration: &declaration.reference,
                 closure: &closure.reference,

@@ -1,5 +1,5 @@
 use super::super::model::Header;
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 use crate::runtime::github;
 use concord_core::Result;
 

@@ -27,7 +27,7 @@ struct Intent {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Ready {
+struct Snapshot {
     space: String,
     files: files::Inventory,
     members: Vec<member::Member>,

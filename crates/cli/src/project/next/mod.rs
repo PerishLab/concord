@@ -5,7 +5,7 @@ pub(in crate::project) mod scope;
 mod tests;
 
 use super::{fault, wire::Client};
-use crate::args::project::Observe;
+use crate::grammar::project::Observe;
 use concord_core::Result;
 use serde_json::{Value, json};
 

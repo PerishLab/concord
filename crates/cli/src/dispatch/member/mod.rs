@@ -1,5 +1,5 @@
 use super::{emit, explicit};
-use crate::args::member::Command;
+use crate::grammar::member::Command;
 use concord_core::{
     Change, Claiming, Coordinate, Estate, Finish, Narrowing, Proving, Recovery, Release, Result,
     Retirement, Start,

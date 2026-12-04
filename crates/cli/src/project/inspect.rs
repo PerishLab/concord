@@ -137,7 +137,7 @@ fn connection(value: &Value, path: &str, diagnostics: &mut Vec<Value>) -> Result
     Ok(())
 }
 
-pub(super) fn unknown(items: &[Value], diagnostics: &mut Vec<Value>) {
+pub(super) fn diagnose(items: &[Value], diagnostics: &mut Vec<Value>) {
     for item in items {
         if item["custody"] == "unknown-read-only" {
             diagnostics.push(json!({"code": "unknown-content-or-type", "item": item["id"]}));

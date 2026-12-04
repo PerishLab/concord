@@ -3,7 +3,7 @@ use plumb::seat::release::Authority;
 use super::super::model::Header;
 use super::super::plan::{Advice, Status};
 use super::super::read::authority::manifest;
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 
 pub(super) async fn read(args: &Observe, header: &Header) -> Advice {
     let first = manifest(args, header).await;

@@ -4,7 +4,7 @@ use concord_core::Seat;
 use keel::adapt::db::Sqlite;
 use keel::wire::Wire;
 
-mod legacy {
+mod predecessor {
     use keel::atom::{Kind as Atom, int, string};
     use keel::bond::Kind as Bond;
     use keel::resource;
@@ -107,7 +107,7 @@ async fn legacy() {
     )
     .unwrap();
     let wire = Sqlite::file(seat.database()).await.expect("open database");
-    let mut held = keel::bootstrap(legacy::graph(), wire).expect("bootstrap previous graph");
+    let mut held = keel::bootstrap(predecessor::graph(), wire).expect("bootstrap previous graph");
     let sudo = held.mint().await.expect("mint possession");
     std::fs::write(seat.sudo(), &sudo).expect("write possession");
     drop(held.seal(&sudo).await.expect("seal previous estate"));

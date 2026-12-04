@@ -1,5 +1,5 @@
-use crate::args::Configure;
 use crate::config::Loaded;
+use crate::grammar::Configure;
 use crate::output;
 use concord_core::Result;
 use serde_json::json;

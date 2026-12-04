@@ -85,7 +85,7 @@ impl Runner<'_> {
                 )
             })?;
             completed.push(json!({"step":index,"native_result":result,"provider_receipt":receipt}));
-            if ordinary && contextchanged(&context, &state, &step.check, false) {
+            if ordinary && diverges(&context, &state, &step.check, false) {
                 return Err(Error::detailed(
                     "concord.project.context.changed",
                     "native planning context changed while the change was in flight; confirmed results are retained and further writes were not attempted",
@@ -127,7 +127,7 @@ impl Runner<'_> {
             if desired::result(&state, &step.check).is_some() {
                 return Ok(state);
             }
-            if ordinary && contextchanged(context, &state, &step.check, true) {
+            if ordinary && diverges(context, &state, &step.check, true) {
                 return Err(fault(
                     "context.changed",
                     "planning context changed while native confirmation was pending; no further write was attempted",
@@ -198,17 +198,17 @@ fn fresh(before: &Value, current: &Value, intent: &Intent) -> Result<()> {
             .expect("observed Issues")
             .iter()
             .find(|issue| issue["id"] == *id);
-        let previousitem = before["items"]
+        let retained = before["items"]
             .as_array()
             .expect("qualified items")
             .iter()
             .find(|item| item["content"]["id"] == *id);
-        let actualitem = current["items"]
+        let observed = current["items"]
             .as_array()
             .expect("observed items")
             .iter()
             .find(|item| item["content"]["id"] == *id);
-        if previousitem != actualitem {
+        if retained != observed {
             return Err(fault(
                 "stale",
                 "candidate membership changed before its own mutation",
@@ -232,7 +232,7 @@ fn uncertain(error: Error, completed: &[Value], step: usize) -> Error {
     )
 }
 
-fn contextchanged(before: &Value, current: &Value, intent: &Intent, pending: bool) -> bool {
+fn diverges(before: &Value, current: &Value, intent: &Intent, pending: bool) -> bool {
     let mut expected = before["project"].clone();
     let mut actual = current["project"].clone();
     expected

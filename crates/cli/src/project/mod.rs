@@ -8,7 +8,7 @@ mod planning;
 mod target;
 mod wire;
 
-use crate::args::project::Command;
+use crate::grammar::project::Command;
 use concord_core::{Error, Result};
 use std::time::{SystemTime, UNIX_EPOCH};
 

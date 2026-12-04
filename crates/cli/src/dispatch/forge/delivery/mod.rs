@@ -8,8 +8,8 @@ mod progress;
 pub(super) mod pull;
 mod settle;
 
-use crate::args::issue::Delivery;
 use crate::dispatch::Completion;
+use crate::grammar::issue::Delivery;
 use concord_core::{Error, Estate, Result};
 
 pub async fn run(estate: &Estate, command: Delivery, output: bool) -> Result<Completion> {

@@ -1,12 +1,12 @@
 use super::super::authority::{self, Authorities};
 use super::{
-    Authority, Candidate, Check, Context, Mode, Plan, Request, gate, manual, model, refused,
+    Authority, Candidate, Check, Custody, Mode, Plan, Request, gate, manual, model, refused,
 };
 use crate::Result;
 
 #[locus::trace(with = plumb::observation::view())]
 pub(super) fn prepare<A: Authorities>(
-    context: &Context,
+    context: &Custody,
     request: &Request,
     pull: &plumb::delivery::Narrative,
 ) -> Result<(Authority, Candidate)> {
@@ -56,7 +56,7 @@ pub(super) fn prepare<A: Authorities>(
 
 #[locus::trace(with = plumb::observation::view())]
 pub(super) fn revalidate<A: Authorities>(
-    context: &Context,
+    context: &Custody,
     plan: &Plan,
     (snapshot, observed): (&plumb::delivery::Snapshot, u64),
     check: Check,

@@ -94,15 +94,15 @@ impl Builder<'_> {
     fn field(&self, action: &Action) -> Value {
         let Action::Field {
             name,
-            datatype,
+            kind,
             options,
         } = action
         else {
             unreachable!("field action");
         };
         let mut input =
-            json!({"projectId":self.state["project"]["id"],"name":name,"dataType":datatype});
-        match datatype {
+            json!({"projectId":self.state["project"]["id"],"name":name,"dataType":kind});
+        match kind {
             Data::Single => input["singleSelectOptions"] = json!(options),
             Data::Multiple => input["multiSelectOptions"] = json!(options),
             _ => {}

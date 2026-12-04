@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::super::model::Header;
 use super::super::read::authority::manifest;
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 
 pub(super) async fn read(args: &Observe, header: &Header, history: &History) -> Result<Fact> {
     if history

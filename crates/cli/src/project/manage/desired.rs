@@ -49,7 +49,7 @@ impl<'a> Facts<'a> {
             Action::Candidates { issues, present } => self.candidates(issues, *present),
             Action::Field {
                 name,
-                datatype,
+                kind,
                 options,
             } => {
                 let found = self
@@ -60,8 +60,8 @@ impl<'a> Facts<'a> {
                 let [field] = found.as_slice() else {
                     return None;
                 };
-                let kind = serde_json::to_value(datatype).expect("native field type");
-                (field["dataType"] == kind
+                let expected = serde_json::to_value(kind).expect("native field type");
+                (field["dataType"] == expected
                     && field["authority"] == "project"
                     && choices(field, options))
                 .then(|| (*field).clone())

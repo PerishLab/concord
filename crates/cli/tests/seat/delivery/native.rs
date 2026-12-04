@@ -147,7 +147,7 @@ fn identity() {
 }
 
 #[test]
-fn readback() {
+fn confirmation() {
     let temp = tempfile::tempdir().expect("fixture");
     let seat = Native::open(temp.path(), "R_kgDOUesM0Q");
     let prepared = seat.prepare("wharf-native");

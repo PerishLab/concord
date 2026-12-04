@@ -7,7 +7,8 @@ use serde_json::json;
 
 impl Reader<'_> {
     pub(super) fn native(&self, cursor: &Option<String>) -> Result<Data> {
-        let client = github::client(self.args.timeout).map_err(|error| fault("provider", error))?;
+        let client =
+            github::client(self.observe.timeout).map_err(|error| fault("provider", error))?;
         let coordinate = &self.snapshot.header.coordinate;
         let number = u32::try_from(coordinate.number)
             .map_err(|_| fault("identity", "invalid Issue number"))?;

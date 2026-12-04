@@ -3,10 +3,10 @@ use super::input::{
 };
 use super::model::{Envelope, Observation, Plan, State};
 use super::read::{Detailed, Reader};
-use crate::args::close::Observe;
-use crate::args::settle::Args;
 use crate::dispatch::acceptance;
 use crate::dispatch::forge;
+use crate::grammar::close::Observe;
+use crate::grammar::settle;
 use concord_core::acceptance::{History, Marker, Reference, Target, digest};
 use concord_core::{Coordinate, Error, Result};
 use serde_json::{Value, json};
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 pub(super) struct Settle {
-    pub args: Args,
+    pub command: settle::Settle,
     pub observe: Observe,
     pub coordinate: Coordinate,
     pub input: Input,
@@ -40,16 +40,16 @@ struct Judged {
 impl Settle {
     pub(super) fn reader(&self) -> Reader<'_> {
         Reader {
-            args: &self.observe,
+            observe: &self.observe,
             coordinate: self.coordinate.clone(),
         }
     }
 
-    pub(super) fn acceptance(&self) -> crate::args::acceptance::Observe {
-        crate::args::acceptance::Observe {
-            issue: self.args.issue.clone(),
-            timeout: self.args.timeout,
-            pages: usize::from(self.args.pages),
+    pub(super) fn acceptance(&self) -> crate::grammar::acceptance::Observe {
+        crate::grammar::acceptance::Observe {
+            issue: self.command.issue.clone(),
+            timeout: self.command.timeout,
+            pages: usize::from(self.command.pages),
         }
     }
 
@@ -83,7 +83,7 @@ impl Settle {
     }
 
     async fn checklist(&self, prepared: &Prepared) -> Result<(Detailed, usize)> {
-        let show = format!("concord acceptance show {}", self.args.issue);
+        let show = format!("concord acceptance show {}", self.command.issue);
         let Some((updated, count)) = &prepared.update else {
             let detailed = self.reader().inspect().await?;
             let unchanged = detailed.observation.issue == prepared.detailed.observation.issue
@@ -183,8 +183,12 @@ impl Settle {
         envelope.validate(&self.coordinate)?;
         let value = serde_json::to_value(&envelope)
             .map_err(|error| Error::typed("concord.settle.plan", error.to_string()))?;
-        let saved = persist(self.args.plans.as_deref(), "acceptance-plan.json", &value)?;
-        let show = format!("concord acceptance show {}", self.args.issue);
+        let saved = persist(
+            self.command.plans.as_deref(),
+            "acceptance-plan.json",
+            &value,
+        )?;
+        let show = format!("concord acceptance show {}", self.command.issue);
         let reference = acceptance::publish(&self.acceptance(), &envelope)
             .await
             .map_err(|error| judged(error, show, saved.clone(), value.clone()))?;
@@ -204,7 +208,7 @@ impl Settle {
         judged: &Judged,
     ) -> Result<(Observation, Option<PathBuf>)> {
         let reader = self.reader();
-        let show = format!("concord acceptance show {}", self.args.issue);
+        let show = format!("concord acceptance show {}", self.command.issue);
         let retained = Some(&judged.retained);
         let ready = reader
             .inspect()
@@ -252,8 +256,8 @@ impl Settle {
         };
         let value = serde_json::to_value(&envelope)
             .map_err(|error| Error::typed("concord.settle.plan", error.to_string()))?;
-        let saved = persist(self.args.plans.as_deref(), "close-plan.json", &value)?;
-        let recover = command(&self.args.issue, saved.as_deref());
+        let saved = persist(self.command.plans.as_deref(), "close-plan.json", &value)?;
+        let recover = command(&self.command.issue, saved.as_deref());
         let fail = |stage, error| {
             uncertain(
                 "concord.issue.close.indeterminate",

@@ -28,13 +28,13 @@ pub fn fact() -> Value {
         "bypassActors": {"totalCount": 0},
         "rules": rules,
     });
-    let rulesets = json!({"nodes": [policy], "pageInfo": page});
+    let protections = json!({"nodes": [policy], "pageInfo": page});
     let repository = json!({
         "id": "R_concord",
         "nameWithOwner": "PerishLab/concord",
         "defaultBranchRef": {"name": "main"},
         "issue": issue,
-        "rulesets": rulesets,
+        "rulesets": protections,
     });
     json!({"data": {"repository": repository}})
 }

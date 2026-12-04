@@ -1,7 +1,7 @@
 mod native;
 use super::super::{emit, input};
 use super::projection;
-use crate::args::issue::{Command, Preflight};
+use crate::grammar::issue::{Command, Preflight};
 use concord_core::{Admission, Anchor, Coordinate, Error, Estate, Reconcile, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -81,10 +81,10 @@ pub async fn run(
         }
         Command::Ready(relations) => {
             let coordinate = Coordinate::parse(&relations.issue)?;
-            let readiness =
-                projection::Projection::new(relations.size, relations.pages, relations.timeout)
-                    .ready(&coordinate)
-                    .await?;
+            let bounds = &relations.bounds;
+            let readiness = projection::Projection::new(bounds.size, bounds.pages, bounds.timeout)
+                .ready(&coordinate)
+                .await?;
             emit(json!({"readiness": readiness}), output)
         }
         Command::Comment {
@@ -207,8 +207,8 @@ async fn preflight(
                     kind: &kind,
                     title: &title,
                     outcome: &outcome,
-                    bounds: super::preflight::Bounds {
-                        first: size,
+                    bounds: crate::grammar::issue::Bounds {
+                        size,
                         pages,
                         timeout,
                     },
@@ -223,7 +223,7 @@ async fn preflight(
                 phase,
                 &relations.issue,
                 &report.issue.node,
-                relations.timeout,
+                relations.bounds.timeout,
             )
             .await;
             let mut value = json!(report);

@@ -9,15 +9,15 @@ pub(crate) mod project;
 pub(crate) mod settle;
 pub(crate) mod ship;
 
-use crate::skill::Args as Skill;
+use crate::skill::Skill;
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
-pub use artifact::Args as Artifact;
-pub use audit::Args as Audit;
-pub use integration::Args as Integration;
-pub use issue::Args as Issue;
-pub use member::Args as Member;
+pub use artifact::Artifact;
+pub use audit::Audit;
+pub use integration::Integration;
+pub use issue::Issue;
+pub use member::Member;
 
 #[derive(Parser)]
 #[command(version = plumb::version!("CONCORD"), about)]
@@ -39,9 +39,9 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Command {
     #[command(about = "Observe acceptance and prepare explicit Issue-bound write plans")]
-    Acceptance(acceptance::Args),
+    Acceptance(acceptance::Acceptance),
     #[command(about = "Observe native GitHub Project planning independently of local execution")]
-    Project(project::Args),
+    Project(project::Project),
     #[command(about = "Inspect Concord configuration")]
     Config(Config),
     #[command(about = "Read code-addressed recovery guidance")]

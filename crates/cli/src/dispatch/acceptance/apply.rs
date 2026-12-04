@@ -5,7 +5,7 @@ use serde_json::json;
 use super::super::forge;
 use super::model::Snapshot;
 use super::plan::Envelope;
-use crate::args::acceptance::{Apply, Observe};
+use crate::grammar::acceptance::{Apply, Observe};
 
 pub(in crate::dispatch) async fn publish(
     args: &Observe,

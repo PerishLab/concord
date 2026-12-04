@@ -1,4 +1,4 @@
-use crate::{args, output};
+use crate::{grammar, output};
 use concord_core::activity::Operator;
 use concord_core::occupancy::Subject;
 use concord_core::{Coordinate, Estate, Result};
@@ -30,7 +30,7 @@ impl Run {
         }
     }
 
-    pub(crate) async fn prepare(&self, estate: &Estate, command: &args::Command) -> Intent {
+    pub(crate) async fn prepare(&self, estate: &Estate, command: &grammar::Command) -> Intent {
         let Some(seeds) = seeds(command) else {
             return Intent::None;
         };
@@ -92,30 +92,30 @@ async fn resolve(estate: &Estate, seeds: Vec<Seed<'_>>) -> Result<Vec<Subject>> 
     Ok(subjects)
 }
 
-fn seeds(command: &args::Command) -> Option<Vec<Seed<'_>>> {
+fn seeds(command: &grammar::Command) -> Option<Vec<Seed<'_>>> {
     match command {
-        args::Command::Member(args) => member(&args.command),
-        args::Command::Issue(args) => issue(&args.command),
-        args::Command::Artifact(args) => artifact(&args.command),
-        args::Command::Integration(_) | args::Command::Acceptance(_) => None,
-        args::Command::Project(_)
-        | args::Command::Config(_)
-        | args::Command::Cookbook(_)
-        | args::Command::Audit(_)
-        | args::Command::Skill(_) => None,
+        grammar::Command::Member(args) => member(&args.command),
+        grammar::Command::Issue(args) => issue(&args.command),
+        grammar::Command::Artifact(args) => artifact(&args.command),
+        grammar::Command::Integration(_) | grammar::Command::Acceptance(_) => None,
+        grammar::Command::Project(_)
+        | grammar::Command::Config(_)
+        | grammar::Command::Cookbook(_)
+        | grammar::Command::Audit(_)
+        | grammar::Command::Skill(_) => None,
     }
 }
 
-fn issue(command: &args::issue::Command) -> Option<Vec<Seed<'_>>> {
+fn issue(command: &grammar::issue::Command) -> Option<Vec<Seed<'_>>> {
     match command {
-        args::issue::Command::Delivery {
-            command: args::issue::Delivery::Land { issue, .. },
+        grammar::issue::Command::Delivery {
+            command: grammar::issue::Delivery::Land { issue, .. },
         } => Some(vec![
             Seed::Issue(issue),
             Seed::Member(issue),
             Seed::Surfaces(issue, None),
         ]),
-        args::issue::Command::Ship(args) => Some(vec![
+        grammar::issue::Command::Ship(args) => Some(vec![
             Seed::Issue(&args.issue),
             Seed::Member(&args.issue),
             Seed::Surfaces(&args.issue, None),
@@ -124,8 +124,8 @@ fn issue(command: &args::issue::Command) -> Option<Vec<Seed<'_>>> {
     }
 }
 
-fn member(command: &args::member::Command) -> Option<Vec<Seed<'_>>> {
-    use args::member::Command;
+fn member(command: &grammar::member::Command) -> Option<Vec<Seed<'_>>> {
+    use grammar::member::Command;
     let issue = match command {
         Command::Start { issue, .. }
         | Command::Claim { issue, .. }
@@ -149,10 +149,10 @@ fn member(command: &args::member::Command) -> Option<Vec<Seed<'_>>> {
     Some(seeds)
 }
 
-fn artifact(command: &args::artifact::Command) -> Option<Vec<Seed<'_>>> {
+fn artifact(command: &grammar::artifact::Command) -> Option<Vec<Seed<'_>>> {
     match command {
-        args::artifact::Command::Import(import) => Some(vec![Seed::Issue(&import.issue)]),
-        args::artifact::Command::Remove { issue, .. } => Some(vec![Seed::Issue(issue)]),
+        grammar::artifact::Command::Import(import) => Some(vec![Seed::Issue(&import.issue)]),
+        grammar::artifact::Command::Remove { issue, .. } => Some(vec![Seed::Issue(issue)]),
         _ => None,
     }
 }

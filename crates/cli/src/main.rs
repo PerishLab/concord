@@ -1,5 +1,5 @@
-mod args;
 mod dispatch;
+mod grammar;
 mod output;
 mod project;
 mod runtime;
@@ -7,8 +7,8 @@ mod skill;
 
 pub(crate) use runtime::{config, observation, phase};
 
-use args::Cli;
 use clap::Parser;
+use grammar::Cli;
 use std::io::Write;
 
 struct Session(Option<plumb::observation::Run>);

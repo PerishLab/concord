@@ -1,4 +1,4 @@
-use crate::args::issue::Transfer;
+use crate::grammar::issue::Transfer;
 use crate::runtime::github;
 use concord_core::{Admission, Coordinate, Error, Estate, Result};
 use runseal::github::{Client, Target, Window, records::Observation};

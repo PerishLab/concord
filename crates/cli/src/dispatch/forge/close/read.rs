@@ -1,7 +1,7 @@
 use super::{fault, model::Observation};
-use crate::args::close::Observe;
 use crate::dispatch::acceptance::Snapshot;
 use crate::dispatch::forge::github::lifecycle;
+use crate::grammar::close::Observe;
 use concord_core::{Coordinate, Result};
 
 pub(super) struct Detailed {
@@ -11,7 +11,7 @@ pub(super) struct Detailed {
 }
 
 pub(super) struct Reader<'a> {
-    pub args: &'a Observe,
+    pub observe: &'a Observe,
     pub coordinate: Coordinate,
 }
 
@@ -21,15 +21,15 @@ impl Reader<'_> {
     }
 
     pub async fn inspect(&self) -> Result<Detailed> {
-        let before = lifecycle::read(self.args, &self.coordinate).await?;
+        let before = lifecycle::read(self.observe, &self.coordinate).await?;
         before.issue.ordinary()?;
-        let args = crate::args::acceptance::Observe {
-            issue: self.args.issue.clone(),
-            timeout: self.args.timeout,
-            pages: usize::from(self.args.pages),
+        let args = crate::grammar::acceptance::Observe {
+            issue: self.observe.issue.clone(),
+            timeout: self.observe.timeout,
+            pages: usize::from(self.observe.pages),
         };
         let reviewed = crate::dispatch::acceptance::review(&args).await?;
-        let after = lifecycle::read(self.args, &self.coordinate).await?;
+        let after = lifecycle::read(self.observe, &self.coordinate).await?;
         if before != after
             || reviewed.repository() != after.issue.repository
             || !reviewed.current(&after.issue.node, &after.issue.kind, &after.body)
@@ -52,14 +52,14 @@ impl Reader<'_> {
     }
 
     pub async fn head(&self) -> Result<lifecycle::Observed> {
-        lifecycle::read(self.args, &self.coordinate).await
+        lifecycle::read(self.observe, &self.coordinate).await
     }
 
     pub async fn amend(&self, issue: &super::model::Issue, body: &str) -> Result<()> {
-        lifecycle::amend(self.args, issue, body).await
+        lifecycle::amend(self.observe, issue, body).await
     }
 
     pub async fn close(&self, issue: &super::model::Issue) -> Result<()> {
-        lifecycle::close(self.args, issue).await
+        lifecycle::close(self.observe, issue).await
     }
 }

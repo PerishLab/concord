@@ -3,7 +3,7 @@ mod read;
 mod report;
 
 use super::super::{fault, target::Target, wire::Client};
-use crate::args::project::Survey;
+use crate::grammar::project::Survey;
 use concord_core::Result;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

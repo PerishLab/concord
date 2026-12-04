@@ -151,7 +151,7 @@ fn attach() {
 }
 
 #[test]
-fn attachunknown() {
+fn recovery() {
     use super::management::{decoded, intent, refused};
     let fixture = attachment("attachment-unknown");
     let action = intent(serde_json::json!({"kind":"attach","origin":"IFSS_phase"}));
@@ -169,7 +169,7 @@ fn attachunknown() {
 }
 
 #[test]
-fn attachforeign() {
+fn ownership() {
     use super::management::{intent, refused};
     let fixture = attachment("ordinary");
     let action = intent(serde_json::json!({"kind":"attach","origin":"IFSS_phase"}));

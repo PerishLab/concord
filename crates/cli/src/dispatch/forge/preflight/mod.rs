@@ -1,3 +1,4 @@
+use crate::grammar::issue::Bounds;
 mod automation;
 mod existing;
 mod github;
@@ -18,12 +19,6 @@ pub struct Request<'a> {
     pub title: &'a str,
     pub outcome: &'a str,
     pub bounds: Bounds,
-}
-
-pub struct Bounds {
-    pub first: u16,
-    pub pages: u16,
-    pub timeout: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]

@@ -5,12 +5,12 @@ use std::path::Path;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Ready {
+struct Snapshot {
     space: String,
     files: files::Inventory,
 }
 
-async fn exact(home: &Path, ready: &Ready) -> Result<()> {
+async fn exact(home: &Path, ready: &Snapshot) -> Result<()> {
     ready.files.check()?;
     if files::inventory(&home.join("workspace"))? != ready.files
         || validate(home).await? != ready.space
@@ -185,7 +185,7 @@ impl Cutover {
         let space = validate(&staged).await?;
         artifacts(&intent, &staged).await?;
         journal::unchanged(&intent)?;
-        let ready = Ready {
+        let ready = Snapshot {
             space,
             files: files::inventory(&staged.join("workspace"))?,
         };
@@ -197,7 +197,7 @@ impl Cutover {
         let home = &self.home;
         let intent = journal::intent(source, home)?;
         journal::unchanged(&intent)?;
-        let ready: Ready = journal::read(&journal::root(home).join("ready.json"))?;
+        let ready: Snapshot = journal::read(&journal::root(home).join("ready.json"))?;
         let workspace = home.join("workspace");
         let staged = journal::stage(home);
         if workspace.try_exists()? {
@@ -238,7 +238,7 @@ impl Cutover {
         let source = &self.source;
         let home = &self.home;
         let intent = journal::intent(source, home)?;
-        let ready: Ready = journal::read(&journal::root(home).join("ready.json"))?;
+        let ready: Snapshot = journal::read(&journal::root(home).join("ready.json"))?;
         exact(home, &ready).await?;
         let controls = source.join(".concord");
         if controls.try_exists()? {

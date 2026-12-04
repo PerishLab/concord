@@ -4,7 +4,7 @@ use std::path::PathBuf;
 pub(crate) const HELP: &str = "Post-merge and post-release closure hot path composing optional acceptance checklist update, explicit reviewer closure judgment and completed Issue closure without opening the local estate. Explicit reviewer input JSON (prose, judgment, verification, evidence, optional remaining, and release when target is release) is mandatory. Without --apply this command previews exact steps and plans without provider writes. On any unknown write outcome or basis drift it stops immediately without replay and names read-only recovery commands.";
 
 #[derive(Clap)]
-pub struct Args {
+pub struct Settle {
     pub issue: String,
     #[arg(
         long,

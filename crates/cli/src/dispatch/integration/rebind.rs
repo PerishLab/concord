@@ -1,5 +1,5 @@
 use super::{emit, observe, select};
-use crate::args::integration::Rebinding;
+use crate::grammar::integration::Rebinding;
 use crate::runtime::input;
 use concord_core::{Error, Estate, Integration, Rebind, Repository, Result};
 use serde::Deserialize;
