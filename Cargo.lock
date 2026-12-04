@@ -1474,9 +1474,9 @@ checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
 
 [[package]]
 name = "plumb"
-version = "0.172.0"
+version = "0.173.0"
 source = "sparse+https://cargo.perish.uk/"
-checksum = "5e8bb0d5fff1ebe3ce9770b317faa45b2c0eee14ac8799845255b8a253de21d7"
+checksum = "081af0aa5f716abbc3f6ea707891a521f7682f4ca7bc3cd2195b427d8162bd0c"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -1505,9 +1505,9 @@ dependencies = [
 
 [[package]]
 name = "plumb-macro"
-version = "0.172.0"
+version = "0.173.0"
 source = "sparse+https://cargo.perish.uk/"
-checksum = "cbb29eda2af9c1875c86340c908721c5dfcbeeeeae6c80d23bacf3416227ae4d"
+checksum = "58f9b9be2a20f2c17822a9f6cbdec923186bf17d66c102c03575c150aa156b99"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1779,9 +1779,9 @@ dependencies = [
 
 [[package]]
 name = "runseal"
-version = "0.66.0"
+version = "0.66.1"
 source = "sparse+https://cargo.perish.uk/"
-checksum = "415e3c663bb17a541595595a17a9fa51dbee51e114cacd1c042d5cbcdddd3ca5"
+checksum = "8e4f31a10652b0b8574564cb9da756311753fdd0721c9a3acf0d83736aa71b9f"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
