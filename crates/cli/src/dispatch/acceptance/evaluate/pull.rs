@@ -120,7 +120,7 @@ impl Reader<'_> {
             .map_err(|error| fault("identity", github::describe(error)))?;
         let window = Window::new(100, cursor.as_deref())
             .map_err(|error| fault("provider", github::describe(error)))?;
-        let found = github::call("pull.closing", || client.closing(&target, &window))
+        let found = github::observe("pull.closing", || client.closing(&target, &window))
             .map_err(|error| fault("provider", github::describe(error)))?
             .value;
         let pull: Pull = serde_json::from_value(found.pull)

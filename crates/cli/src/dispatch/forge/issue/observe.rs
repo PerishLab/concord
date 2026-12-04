@@ -32,7 +32,7 @@ pub async fn issue(coordinate: &Coordinate, timeout: u64) -> Result<Observed> {
         .map_err(|_| fault("coordinate", "invalid Issue number"))?;
     let target = runseal::github::Target::new(&coordinate.owner, &coordinate.repository, number)
         .map_err(|error| fault("coordinate", error.to_string()))?;
-    let issue = github::call("issue.show", || client.issue(&target))
+    let issue = github::observe("issue.show", || client.issue(&target))
         .map_err(|error| fault("provider", github::describe(error)))?
         .value;
     shape(

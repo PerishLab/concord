@@ -189,7 +189,7 @@ pub(in crate::project) async fn origin(
         .as_str()
         .ok_or_else(|| fault("identity", "Project owner login is unreadable"))?;
     let window = Window::new(100, None).map_err(wire::provider)?;
-    let origins = github::call("project.origins", || native.origins(login, &window))
+    let origins = github::observe("project.origins", || native.origins(login, &window))
         .map_err(wire::provider)?
         .value;
     if origins.owner != project["owner"]["id"] {

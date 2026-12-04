@@ -128,7 +128,7 @@ pub(super) async fn observe(issue: &Coordinate, timeout: u64) -> Result<Reply> {
         u32::try_from(issue.number).map_err(|_| fault("coordinate", "invalid Issue number"))?;
     let target = Target::new(&issue.owner, &issue.repository, number)
         .map_err(|error| fault("coordinate", github::describe(error)))?;
-    let value = github::call("issue.admission", || client.admission(&target))
+    let value = github::observe("issue.admission", || client.admission(&target))
         .map_err(|error| fault("provider", github::describe(error)))?
         .value;
     let raw: Raw = serde_json::from_value(value)

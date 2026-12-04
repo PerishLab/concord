@@ -220,3 +220,75 @@ fn isolated() {
     );
     assert_eq!(fs::read_dir(&projects).unwrap().count(), 0);
 }
+
+#[test]
+fn retry() {
+    let fixture = tempfile::tempdir().unwrap();
+    let output = run(fixture.path(), &["--json", "config", "show"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["github"]["retry"], 0);
+
+    let home = directory(fixture.path(), "home");
+    let file = fixture.path().join("concord.toml");
+    fs::write(&file, format!("home = {home:?}\n[github]\nretry = 2\n")).expect("config");
+    let output = run(
+        fixture.path(),
+        &[
+            "--config",
+            file.to_str().unwrap(),
+            "--json",
+            "config",
+            "show",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["github"]["retry"], 2);
+
+    let output = run(
+        fixture.path(),
+        &[
+            "--config",
+            file.to_str().unwrap(),
+            "--github-retry",
+            "0",
+            "--json",
+            "config",
+            "show",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["github"]["retry"], 0);
+
+    fs::write(&file, format!("home = {home:?}\n[github]\nretry = 9\n")).expect("config");
+    let output = run(
+        fixture.path(),
+        &[
+            "--config",
+            file.to_str().unwrap(),
+            "--json",
+            "config",
+            "show",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("github.retry"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

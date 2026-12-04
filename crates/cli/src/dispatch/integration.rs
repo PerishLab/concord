@@ -83,7 +83,7 @@ async fn select(estate: &Estate, repository: &str, node: &str, key: i64) -> Resu
 
 async fn observe(repository: &Repository, timeout: u64) -> Result<Observed> {
     let client = github::client(timeout).map_err(|error| fault("provider", error))?;
-    let found = github::call("repository.show", || {
+    let found = github::observe("repository.show", || {
         client.repository(&repository.owner, &repository.name)
     })
     .map_err(|error| fault("provider", github::describe(error)))?

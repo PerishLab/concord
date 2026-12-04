@@ -62,7 +62,7 @@ async fn read(
         .map_err(|_| fault("unavailable", "invalid Issue number"))?;
     let locator = Target::new(&coordinate.owner, &coordinate.repository, number)
         .map_err(super::wire::provider)?;
-    let issue = github::call("phase.read", || native.phase(&locator, projection.full))
+    let issue = github::observe("phase.read", || native.phase(&locator, projection.full))
         .map_err(super::wire::provider)?
         .value;
     let url = format!(

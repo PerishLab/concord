@@ -21,6 +21,7 @@ fn show(loaded: &Loaded, json_output: bool) -> Result<()> {
             "releases": config.releases,
             "depot": config.depot,
             "phase": config.phase,
+            "github": {"retry": config.github.retry},
         }),
         json_output,
     );

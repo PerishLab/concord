@@ -313,7 +313,10 @@ answer here.
 `dispatch/forge/delivery/adaptor.rs` is the static delivery boundary. The one
 qualified implementation is GitHub on github.com: `forge/github` owns wire
 queries, pull decoding, checks mapping, platform identities and host routing;
-`runtime/transport` owns bounded process execution. Common delivery keeps
+`runtime/transport` owns bounded process execution. GitHub read-only
+observations default to zero extra Concord retries; `[github] retry` and
+`--github-retry` opt into extra attempts for transient network errors only.
+Writes and mutations stay single-shot. Common delivery keeps
 revision, acceptance, proof and custody orchestration. The adaptor's pull facts
 retain the existing public report serialization. Branch observation reuses the
 same GitHub Issue/projection readers. Acceptance readers share the GitHub request

@@ -33,7 +33,7 @@ impl Client {
 
     pub async fn project(&self, target: &Target) -> Result<Value> {
         let native = self.open()?;
-        let held = github::call("project.overview", || {
+        let held = github::observe("project.overview", || {
             native.overview(&target.owner, target.number)
         })
         .map_err(provider)?
@@ -45,7 +45,7 @@ impl Client {
 
     pub async fn metadata(&self, project: &str) -> Result<Value> {
         let native = self.open()?;
-        let held = github::call("project.metadata", || native.metadata(project))
+        let held = github::observe("project.metadata", || native.metadata(project))
             .map_err(provider)?
             .value;
         Ok(overview(held))
@@ -54,7 +54,7 @@ impl Client {
     pub async fn organization(&self, login: &str, after: Value) -> Result<Value> {
         let native = self.open()?;
         let window = Window::new(100, after.as_str()).map_err(provider)?;
-        let held = github::call("project.projects", || native.projects(login, &window))
+        let held = github::observe("project.projects", || native.projects(login, &window))
             .map_err(provider)?
             .value;
         if held.projects.target != held.owner.id {
@@ -86,7 +86,7 @@ impl Client {
 
     pub async fn locator(&self, owner: &str, number: u32) -> Result<Locator> {
         let native = self.open()?;
-        let account = github::call("project.account", || native.account(owner))
+        let account = github::observe("project.account", || native.account(owner))
             .map_err(provider)?
             .value;
         Locator::new(&account.login, number, account.database).map_err(provider)
@@ -100,7 +100,7 @@ impl Client {
         let mut nodes = Vec::new();
         for _ in 0..pages {
             let window = Window::new(100, cursor.as_deref()).map_err(provider)?;
-            let slice = github::call("project.columns", || native.columns(&location, &window))
+            let slice = github::observe("project.columns", || native.columns(&location, &window))
                 .map_err(provider)?
                 .value;
             for column in slice.rows {
@@ -238,7 +238,7 @@ pub(super) async fn collect(
     for _ in 0..budget.1 {
         let after = collection.after();
         let window = Window::new(size, after.as_str()).map_err(provider)?;
-        let slice = github::call("project.board", || native.board(id, section, &window))
+        let slice = github::observe("project.board", || native.board(id, section, &window))
             .map_err(provider)?
             .value;
         if slice.project != *project {

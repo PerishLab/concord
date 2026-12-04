@@ -86,7 +86,7 @@ fn page(
     let size = u8::try_from(request.bounds.size)
         .map_err(|_| fault("provider", "invalid search page size"))?;
     let window = Window::new(size, after).map_err(translate)?;
-    github::call("issue.search", || client.search(request.query, &window))
+    github::observe("issue.search", || client.search(request.query, &window))
         .map(|receipt| receipt.value)
         .map_err(translate)
 }

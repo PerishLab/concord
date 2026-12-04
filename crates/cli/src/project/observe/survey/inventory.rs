@@ -58,7 +58,7 @@ async fn repositories(client: &Client, args: &Survey) -> Result<(Value, Collecti
     for _ in 0..args.remote.pages {
         let after = collection.after();
         let window = Window::new(100, after.as_str()).map_err(wire::provider)?;
-        let catalog = github::call("project.catalog", || native.catalog(&args.owner, &window))
+        let catalog = github::observe("project.catalog", || native.catalog(&args.owner, &window))
             .map_err(wire::provider)?
             .value;
         let owner = &catalog.owner;
@@ -111,7 +111,7 @@ async fn issues(client: &Client, repo: &Value, pages: u16) -> Result<Collection>
     for _ in 0..pages {
         let after = collection.after();
         let window = Window::new(100, after.as_str()).map_err(wire::provider)?;
-        let open = github::call("project.backlog", || native.backlog(id, &window))
+        let open = github::observe("project.backlog", || native.backlog(id, &window))
             .map_err(wire::provider)?
             .value;
         let current = &open.repository;

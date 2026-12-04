@@ -109,7 +109,7 @@ fn read(
     let mut history = Vec::new();
     for page in 1..=pages {
         let window = Number::new(u32::from(page), 100).map_err(translate)?;
-        let listing = github::call("issue.attached", || native.attached(target, window))
+        let listing = github::observe("issue.attached", || native.attached(target, window))
             .map_err(translate)?
             .value;
         let count = listing.rows.len();
@@ -130,7 +130,7 @@ fn read(
             break;
         }
     }
-    let subject = github::call("project.subject", || native.subject(expected.0))
+    let subject = github::observe("project.subject", || native.subject(expected.0))
         .map_err(|error| {
             let code = if error.cause == Cause::Shape {
                 "changed"

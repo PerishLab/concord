@@ -120,6 +120,87 @@ mod unix {
         );
     }
 
+    #[test]
+    fn quiet() {
+        let fixture = tempfile::tempdir().expect("fixture");
+        success(fixture.path(), &["issue", "bootstrap"]);
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let server = gated(&hits);
+        let output = raw(
+            fixture.path(),
+            Some(&server),
+            &["issue", "brief", "PerishLab/concord#27"],
+        );
+        assert!(!output.status.success());
+        let error: serde_json::Value =
+            serde_json::from_slice(&output.stderr).expect("JSON refusal");
+        assert_eq!(error["error"]["code"], "concord.issue.projection.provider");
+        let message = error["error"]["message"].as_str().expect("message");
+        assert!(message.contains("--github-retry"), "{message}");
+        assert!(message.contains("[github] retry"), "{message}");
+        let baseline = hits.load(std::sync::atomic::Ordering::SeqCst);
+        hits.store(0, std::sync::atomic::Ordering::SeqCst);
+        let output = raw(
+            fixture.path(),
+            Some(&server),
+            &[
+                "--github-retry",
+                "2",
+                "issue",
+                "brief",
+                "PerishLab/concord#27",
+            ],
+        );
+        assert!(!output.status.success());
+        let retried = hits.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(retried > baseline, "default {baseline} retried {retried}");
+    }
+
+    #[test]
+    fn retry() {
+        let fixture = tempfile::tempdir().expect("fixture");
+        success(fixture.path(), &["issue", "bootstrap"]);
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let server = recover(&hits);
+        let output = raw(
+            fixture.path(),
+            Some(&server),
+            &[
+                "--github-retry",
+                "1",
+                "issue",
+                "brief",
+                "PerishLab/concord#27",
+            ],
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(hits.load(std::sync::atomic::Ordering::SeqCst) > 2);
+    }
+
+    fn gated(hits: &std::sync::Arc<std::sync::atomic::AtomicUsize>) -> Server {
+        let hits = std::sync::Arc::clone(hits);
+        Server::start(move |_| {
+            hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Reply::status(502, json!({"message": "bad gateway"}))
+        })
+    }
+
+    fn recover(hits: &std::sync::Arc<std::sync::atomic::AtomicUsize>) -> Server {
+        let hits = std::sync::Arc::clone(hits);
+        Server::start(move |request| restored(&hits, request))
+    }
+
+    fn restored(hits: &std::sync::Arc<std::sync::atomic::AtomicUsize>, request: Request) -> Reply {
+        if hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2 {
+            return Reply::status(502, json!({"message": "bad gateway"}));
+        }
+        handle(request, Some(PLUMB))
+    }
+
     pub(super) fn serve(declaration: Option<&str>) -> Server {
         let declaration = declaration.map(str::to_owned);
         Server::start(move |request| handle(request, declaration.as_deref()))

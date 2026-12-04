@@ -46,12 +46,14 @@ pub async fn run(cli: grammar::Cli) -> Result<Completion> {
         );
         return Ok(Completion::Done);
     }
-    let loaded = Config::load(
+    let mut loaded = Config::load(
         cli.config.as_deref(),
         cli.space.as_deref(),
         cli.home.as_deref(),
         cli.releases.as_deref(),
     )?;
+    loaded.overlay(cli.retry);
+    crate::runtime::github::install(loaded.config().github.retry);
     let config = loaded.config();
     let command = match cli.command {
         Command::Issue(args)
