@@ -1,6 +1,6 @@
-use crate::args::acceptance::Closing;
 use crate::dispatch::acceptance::model::Connection;
 use crate::dispatch::acceptance::read::Scan;
+use crate::grammar::acceptance::Closing;
 use crate::runtime::github;
 use concord_core::{Coordinate, Result};
 use runseal::github::{Target, Window};
@@ -63,7 +63,7 @@ struct Owner {
 }
 
 pub(super) struct Reader<'a> {
-    pub args: &'a Closing,
+    pub closing: &'a Closing,
     pub coordinate: &'a Coordinate,
 }
 
@@ -71,7 +71,7 @@ impl Reader<'_> {
     pub async fn complete(&self) -> Result<Snapshot> {
         let mut held = None;
         let mut links = Scan::default();
-        for _ in 0..self.args.observe.pages {
+        for _ in 0..self.closing.observe.pages {
             let repository = self.page(&links.cursor).await?;
             let pull = repository.pull;
             let current = self.snapshot(repository.id, &pull)?;
@@ -112,8 +112,8 @@ impl Reader<'_> {
     }
 
     async fn page(&self, cursor: &Option<String>) -> Result<Repository> {
-        let client =
-            github::client(self.args.observe.timeout).map_err(|error| fault("provider", error))?;
+        let client = github::client(self.closing.observe.timeout)
+            .map_err(|error| fault("provider", error))?;
         let number = u32::try_from(self.coordinate.number)
             .map_err(|_| fault("identity", "invalid PR number"))?;
         let target = Target::new(&self.coordinate.owner, &self.coordinate.repository, number)
@@ -142,7 +142,7 @@ impl Reader<'_> {
                 "PR observation disagrees with its exact coordinate",
             ));
         }
-        if pull.head != self.args.head {
+        if pull.head != self.closing.head {
             return Err(fault(
                 "head",
                 "current PR head differs from the explicit CI head",

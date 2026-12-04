@@ -229,14 +229,14 @@ pub(super) mod unix {
         ];
         let rules = json!({"nodes": kinds, "pageInfo": page});
         let names = json!({"include": ["~DEFAULT_BRANCH"], "exclude": []});
-        let ruleset = json!({
+        let policy = json!({
             "enforcement": "ACTIVE", "target": "BRANCH", "conditions": {"refName": names},
             "bypassActors": {"totalCount": 0}, "rules": rules,
         });
-        let rulesets = json!({"nodes": [ruleset], "pageInfo": page});
+        let protections = json!({"nodes": [policy], "pageInfo": page});
         let seat = json!({
             "id": facts.stable, "nameWithOwner": facts.coordinate,
-            "defaultBranchRef": {"name": "main"}, "issue": issue, "rulesets": rulesets,
+            "defaultBranchRef": {"name": "main"}, "issue": issue, "rulesets": protections,
         });
         json!({"data": {"repository": seat}})
     }

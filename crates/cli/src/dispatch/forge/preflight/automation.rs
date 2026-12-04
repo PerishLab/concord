@@ -1,5 +1,6 @@
+use super::Diagnostic;
 use super::github::{Entry, Kind, Repository};
-use super::{Bounds, Diagnostic};
+use crate::grammar::issue::Bounds;
 use crate::runtime::github;
 use concord_core::{Coordinate, Estate, Worktree, automation};
 use runseal::github::records;
@@ -127,7 +128,7 @@ fn slice(
     page: u32,
 ) -> Result<(Vec<Entry>, Option<u32>), Diagnostic> {
     let client = github::client(bounds.timeout).map_err(fault)?;
-    let size = u8::try_from(bounds.first).map_err(|_| fault("invalid page size"))?;
+    let size = u8::try_from(bounds.size).map_err(|_| fault("invalid page size"))?;
     let listing = github::call("issue.list", || {
         client.issues(&coordinate.owner, &coordinate.repository, page, size)
     })

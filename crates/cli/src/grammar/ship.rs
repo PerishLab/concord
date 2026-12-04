@@ -4,7 +4,7 @@ use std::path::PathBuf;
 pub(crate) const HELP: &str = "Post-commit delivery hot path composing optional claim narrowing, Boundary proving, exact Issue/delivery preparation and landing in one invocation. Local preflight verifies the Anchor, clean Member and Integration checkouts, and committed work ahead of base before any mutation. Persists the prepared v2 delivery plan JSON when --plan-out is set or on any pending or failed land so the caller can resume with concord issue delivery land --plan without blind retry.";
 
 #[derive(Clap)]
-pub struct Args {
+pub struct Ship {
     pub issue: String,
     #[arg(
         long,

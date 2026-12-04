@@ -8,7 +8,7 @@ mod plan;
 mod report;
 mod validation;
 
-pub use body::{check, checkboxes, sections};
+pub use body::{check, sections, tally};
 pub use evaluation::{Check, Evaluation, Fact, Observation, Verdict};
 pub use history::{Comment, History, Record};
 pub use model::{Judgment, Marker, Reference, Release, Target, Verification};

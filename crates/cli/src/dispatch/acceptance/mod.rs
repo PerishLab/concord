@@ -13,7 +13,7 @@ pub(super) use evaluate::{read as review, release};
 pub(super) use model::Snapshot;
 pub(super) use prepare::compose;
 
-use crate::args::acceptance::{Command, Observe};
+use crate::grammar::acceptance::{Command, Observe};
 use concord_core::acceptance::History;
 use concord_core::{Coordinate, Error, Result};
 use serde_json::json;

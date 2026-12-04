@@ -77,7 +77,7 @@ impl Config {
             {"type": "PULL_REQUEST"},
         ]);
         let conditions = json!({"refName": {"include": ["~DEFAULT_BRANCH"], "exclude": []}});
-        let ruleset = json!({
+        let policy = json!({
             "enforcement": "ACTIVE",
             "target": "BRANCH",
             "conditions": conditions,
@@ -98,7 +98,7 @@ impl Config {
             "nameWithOwner": self.coordinate,
             "defaultBranchRef": {"name": "main"},
             "issue": issue,
-            "rulesets": {"nodes": [ruleset], "pageInfo": {"hasNextPage": false}},
+            "rulesets": {"nodes": [policy], "pageInfo": {"hasNextPage": false}},
         });
         data(repo)
     }

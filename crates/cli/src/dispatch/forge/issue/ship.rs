@@ -1,6 +1,6 @@
 use super::super::delivery::{adaptor, flow, handoff};
-use crate::args::ship::Args;
 use crate::dispatch::{Completion, emit};
+use crate::grammar::ship::Ship;
 use concord_core::{
     Boundary, Coordinate, Error, Estate, Narrowing, Proving, Relation, Result, delivery,
 };
@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 struct Runner<'a> {
     estate: &'a Estate,
     home: &'a Path,
-    args: Args,
+    args: Ship,
     output: bool,
 }
 
@@ -27,7 +27,7 @@ struct Prepared {
 pub(in crate::dispatch) async fn run(
     estate: &Estate,
     home: &Path,
-    args: Args,
+    args: Ship,
     output: bool,
 ) -> Result<Completion> {
     let runner = Runner {

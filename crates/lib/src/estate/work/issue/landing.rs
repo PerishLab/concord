@@ -55,12 +55,12 @@ pub struct Member {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct Ready {
+pub struct Validation {
     pub schema: String,
     pub plan: Plan,
 }
 
-struct Context {
+struct Custody {
     issue: super::super::super::Coordinate,
     node: String,
     revision: i64,
@@ -102,7 +102,7 @@ pub async fn prepare<A: Authorities>(estate: &Estate, request: &Request) -> Resu
     })
 }
 
-pub async fn revalidate<A: Authorities>(estate: &Estate, plan: &Plan) -> Result<Ready> {
+pub async fn revalidate<A: Authorities>(estate: &Estate, plan: &Plan) -> Result<Validation> {
     if plan.schema != SCHEMA {
         return Err(Error::typed(
             "concord.landing.schema",
@@ -133,7 +133,7 @@ pub async fn revalidate<A: Authorities>(estate: &Estate, plan: &Plan) -> Result<
     .take();
     let mut plan = plan.clone();
     plan.landing = landing;
-    Ok(Ready {
+    Ok(Validation {
         schema: READY.to_string(),
         plan,
     })
@@ -143,7 +143,7 @@ async fn context(
     estate: &Estate,
     issue: &super::super::super::Coordinate,
     revision: i64,
-) -> Result<Context> {
+) -> Result<Custody> {
     estate.agreed(Scope::Issue(issue)).await?;
     let anchor = estate.issue(issue).await?;
     stale(anchor.revision, revision)?;
@@ -157,7 +157,7 @@ async fn context(
     let path = estate.seat(&anchor)?;
     let source = estate.source(&member)?;
     agreement(&source, &path, &member, &boundary)?;
-    Ok(Context {
+    Ok(Custody {
         issue: anchor.coordinate,
         node: anchor.node,
         revision: anchor.revision,

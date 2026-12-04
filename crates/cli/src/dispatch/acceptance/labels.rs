@@ -1,4 +1,4 @@
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 use crate::runtime::github;
 use concord_core::acceptance::Target;
 use concord_core::{Coordinate, Result};

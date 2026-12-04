@@ -1,5 +1,5 @@
-use crate::args::close::Observe;
 use crate::dispatch::forge::close::model::{Issue, Reason, State};
+use crate::grammar::close::Observe;
 use crate::runtime::github;
 use concord_core::{Coordinate, Error, Result};
 use serde_json::{Value, json};

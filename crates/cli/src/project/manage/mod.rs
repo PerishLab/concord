@@ -9,7 +9,7 @@ mod qualify;
 mod read;
 
 use super::{fault, wire::Client};
-use crate::args::project::{Command, Remote};
+use crate::grammar::project::{Command, Remote};
 use crate::runtime::input;
 pub(super) use build::Step;
 use concord_core::{Error, Result};

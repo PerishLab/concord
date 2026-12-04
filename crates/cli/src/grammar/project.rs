@@ -2,7 +2,7 @@ use clap::Subcommand;
 use std::path::PathBuf;
 
 #[derive(clap::Args)]
-pub struct Args {
+pub struct Project {
     #[command(subcommand)]
     pub command: Command,
 }

@@ -4,7 +4,7 @@ use runseal::github::{Outcome, Window};
 use std::collections::BTreeMap;
 
 pub(super) struct Request<'a> {
-    pub bounds: &'a super::Bounds,
+    pub bounds: &'a crate::grammar::issue::Bounds,
     pub query: &'a str,
 }
 
@@ -83,7 +83,7 @@ fn page(
 ) -> Result<runseal::github::search::Search, Diagnostic> {
     let client =
         github::client(request.bounds.timeout).map_err(|error| fault("provider", error))?;
-    let size = u8::try_from(request.bounds.first)
+    let size = u8::try_from(request.bounds.size)
         .map_err(|_| fault("provider", "invalid search page size"))?;
     let window = Window::new(size, after).map_err(translate)?;
     github::call("issue.search", || client.search(request.query, &window))

@@ -1,5 +1,5 @@
 use super::super::{emit, explicit};
-use crate::args::member::Reference;
+use crate::grammar::member::Reference;
 use concord_core::{Coordinate, Declaration, Estate, Result, Withdrawal};
 use serde_json::json;
 

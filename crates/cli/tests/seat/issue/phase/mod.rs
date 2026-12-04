@@ -171,7 +171,7 @@ fn custody() {
 }
 
 #[test]
-fn readback() {
+fn confirmation() {
     for mode in ["stamp", "foreign"] {
         let world = World::new();
         world.change(|state| state["mode"] = mode.into());

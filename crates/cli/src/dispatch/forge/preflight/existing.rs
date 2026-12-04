@@ -1,6 +1,6 @@
 use super::super::projection::{self, Connection, Issue, Pull};
 use super::{Diagnostic, Execution, Member, matches};
-use crate::args::issue::Relations;
+use crate::grammar::issue::Relations;
 use concord_core::{Anchor, Coordinate, Estate, Result, Worktree};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -68,7 +68,8 @@ pub async fn run(estate: &Estate, request: &Relations) -> Result<Existing> {
         Connection::Blocking,
         Connection::Pulls,
     ]);
-    let projected = projection::Projection::new(request.size, request.pages, request.timeout)
+    let bounds = &request.bounds;
+    let projected = projection::Projection::new(bounds.size, bounds.pages, bounds.timeout)
         .complete(&coordinate, connections)
         .await;
     let complete = match projected {
@@ -94,17 +95,7 @@ pub async fn run(estate: &Estate, request: &Relations) -> Result<Existing> {
     };
     let anchors = estate.issues().await?;
     let members = estate.worktrees().await?;
-    let observed = super::automation::observe(
-        estate,
-        &coordinate,
-        &super::Bounds {
-            first: request.size,
-            pages: request.pages,
-            timeout: request.timeout,
-        },
-        &members,
-    )
-    .await;
+    let observed = super::automation::observe(estate, &coordinate, bounds, &members).await;
     let occupancy = estate.occupancy()?;
     let root = held(&members, &complete.issue.node);
     let view = View {

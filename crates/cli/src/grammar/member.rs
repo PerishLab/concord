@@ -4,7 +4,7 @@ use std::path::PathBuf;
 const LANDING: &str = "This Member handoff is retired. Repository-only plumb land deletes the source branch and detaches the checkout before Concord can release its Member. Use concord issue delivery prepare and concord issue delivery land: that flow owns current acceptance, exact merge readback, main synchronization, Member release and branch cleanup. Old arguments remain accepted only to report this migration; old plans must be prepared again through issue delivery.";
 
 #[derive(clap::Args)]
-pub struct Args {
+pub struct Member {
     #[command(subcommand)]
     pub command: Command,
 }

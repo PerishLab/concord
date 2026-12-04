@@ -3,7 +3,7 @@ use concord_core::{Coordinate, Result};
 use serde_json::json;
 
 use super::{Projection, pull};
-use crate::args::acceptance::{Closing, Observe};
+use crate::grammar::acceptance::{Closing, Observe};
 
 pub(in crate::dispatch::acceptance) async fn run(args: Closing, output: bool) -> Result<()> {
     if !(1..=20).contains(&args.observe.pages) || !(1..=120).contains(&args.observe.timeout) {
@@ -25,7 +25,7 @@ pub(in crate::dispatch::acceptance) async fn run(args: Closing, output: bool) ->
     }
     let coordinate = Coordinate::parse(&args.observe.issue)?;
     let reader = pull::Reader {
-        args: &args,
+        closing: &args,
         coordinate: &coordinate,
     };
     let pull = reader.complete().await?;

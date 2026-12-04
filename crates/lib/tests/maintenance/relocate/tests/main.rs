@@ -55,7 +55,7 @@ async fn lifecycle() {
             .join("intent.json")
             .exists()
     );
-    assert!(fixture.temp.path().exists());
+    assert!(fixture.directory.path().exists());
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -95,7 +95,7 @@ async fn interruption() {
             .unwrap();
         }
         if boundary > 1 {
-            let ready = super::Ready::read(&fixture.task.home).unwrap();
+            let ready = super::Snapshot::read(&fixture.task.home).unwrap();
             ready.members[0]
                 .repair(&fixture.task.source, &workspace.join("issues"))
                 .await
@@ -164,7 +164,7 @@ async fn locked() {
     assert!(fixture.task.source.join(".concord/sudo").exists());
     journal::release(held, Ok(())).unwrap();
     fixture.run("stage").await.unwrap();
-    let ready = super::Ready::read(&fixture.task.home).unwrap();
+    let ready = super::Snapshot::read(&fixture.task.home).unwrap();
     let path = std::path::PathBuf::from(git(&fixture.old(), &["rev-parse", "--absolute-git-dir"]))
         .join("index.lock");
     fs::write(&path, "writer").unwrap();

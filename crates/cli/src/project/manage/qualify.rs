@@ -6,17 +6,17 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 pub(super) fn intent(state: &Value, intent: &Intent) -> Result<()> {
-    Context { state }.intent(intent)
+    Project { state }.intent(intent)
 }
 pub(super) fn find<'a>(state: &'a Value, name: &str, id: &str) -> Result<&'a Value> {
-    Context { state }.find(name, id)
+    Project { state }.find(name, id)
 }
 
-struct Context<'a> {
+struct Project<'a> {
     state: &'a Value,
 }
 
-impl<'a> Context<'a> {
+impl<'a> Project<'a> {
     fn intent(&self, intent: &Intent) -> Result<()> {
         text(&intent.reason, 4000)?;
         if !matches!(intent.action, Action::Create { .. })
@@ -66,7 +66,7 @@ impl<'a> Context<'a> {
             Action::Candidates { issues, present } => self.candidates(issues, *present)?,
             Action::Field {
                 name,
-                datatype,
+                kind,
                 options,
             } => {
                 text(name, 255)?;
@@ -75,7 +75,7 @@ impl<'a> Context<'a> {
                 if options.iter().any(|option| option.id.is_some()) {
                     return Err(fault("intent", "new options cannot claim existing IDs"));
                 }
-                if !matches!(datatype, Data::Single | Data::Multiple) && !options.is_empty() {
+                if !matches!(kind, Data::Single | Data::Multiple) && !options.is_empty() {
                     return Err(fault("type", "scalar field does not accept select options"));
                 }
             }

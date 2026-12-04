@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::super::forge;
 use super::plan::Prepared;
-use crate::args::acceptance::Prepare;
+use crate::grammar::acceptance::Prepare;
 
 mod advice;
 

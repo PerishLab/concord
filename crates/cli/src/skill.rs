@@ -5,7 +5,7 @@ use plumb::skill::command::Deed;
 use plumb::skill::{Action, Ask, Kit};
 
 #[derive(clap::Args)]
-pub struct Args {
+pub struct Skill {
     #[command(subcommand)]
     pub command: Deed,
 }

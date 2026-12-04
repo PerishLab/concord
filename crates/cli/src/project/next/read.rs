@@ -3,7 +3,7 @@ use super::super::{
     target::Target,
     wire::{self, Client},
 };
-use crate::args::project::Observe;
+use crate::grammar::project::Observe;
 use crate::runtime::github;
 use concord_core::Result;
 use runseal::github::board::{Detail, Section};

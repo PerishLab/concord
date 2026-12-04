@@ -139,7 +139,7 @@ fn insert(
     }
 }
 
-pub fn checkboxes(section: &str) -> (usize, usize) {
+pub fn tally(section: &str) -> (usize, usize) {
     let mut total = 0;
     let mut open = 0;
     let mut quotes = 0;

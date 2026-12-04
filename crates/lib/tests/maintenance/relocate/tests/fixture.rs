@@ -3,17 +3,17 @@ use concord_core::{Admission, Coordinate, Register, Repository, Start};
 use std::path::{Path, PathBuf};
 
 pub(super) struct Fixture {
-    pub temp: tempfile::TempDir,
+    pub directory: tempfile::TempDir,
     pub task: Relocate,
     pub repository: PathBuf,
 }
 
 impl Fixture {
     pub async fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
-        let source = temp.path().join("legacy");
-        let home = temp.path().join("home");
-        let repository = temp.path().join("repository");
+        let directory = tempfile::tempdir().unwrap();
+        let source = directory.path().join("legacy");
+        let home = directory.path().join("home");
+        let repository = directory.path().join("repository");
         for path in [&source, &home, &repository] {
             std::fs::create_dir(path).unwrap();
         }
@@ -28,7 +28,7 @@ impl Fixture {
         std::fs::write(repository.join("source"), "committed source").unwrap();
         git(&repository, &["add", "source"]);
         git(&repository, &["commit", "-m", "source"]);
-        let remote = temp.path().join("remote.git");
+        let remote = directory.path().join("remote.git");
         git(&repository, &["init", "--bare", remote.to_str().unwrap()]);
         git(
             &repository,
@@ -48,7 +48,7 @@ impl Fixture {
             ],
         );
         git(&repository, &["push", "-u", "origin", "main"]);
-        let seat = Seat::new(temp.path().join("seed"));
+        let seat = Seat::new(directory.path().join("seed"));
         let estate = seat.bootstrap().await.unwrap();
         estate
             .register(&Register {
@@ -82,7 +82,7 @@ impl Fixture {
         std::fs::copy(seat.sudo(), source.join(".concord/sudo")).unwrap();
         let parent = source.join(".issues/I_retained");
         std::fs::create_dir_all(&parent).unwrap();
-        let seed = temp
+        let seed = directory
             .path()
             .join("seed/workspace/issues/I_retained/worktree");
         let worktree = parent.join("worktree");
@@ -107,7 +107,7 @@ impl Fixture {
         std::fs::write(artifacts.join("evidence/source"), "private evidence").unwrap();
         archive(&artifacts);
         Self {
-            temp,
+            directory,
             task: Relocate { source, home },
             repository,
         }

@@ -2,7 +2,7 @@ use super::super::super::{
     fault,
     wire::{self, Client, Collection},
 };
-use crate::args::project::Survey;
+use crate::grammar::project::Survey;
 use crate::runtime::github;
 use concord_core::Result;
 use runseal::github::Window;

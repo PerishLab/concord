@@ -1,12 +1,12 @@
-mod args;
 mod change;
+mod grammar;
 mod model;
 mod read;
 mod schema;
 mod wire;
 
-pub(crate) use args::Command;
 use concord_core::{Error, Result};
+pub(crate) use grammar::Command;
 pub(crate) use model::Binding;
 use serde_json::{Value, json};
 use std::path::Path;

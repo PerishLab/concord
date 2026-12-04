@@ -86,7 +86,7 @@ impl Estate {
             .await
             .map_err(super::super::fault)?
             .into_iter()
-            .find(|row| withdrawn(row, member.key, request))
+            .find(|row| matches(row, member.key, request))
             .ok_or_else(|| {
                 Error::typed(
                     "concord.reference.absent",
@@ -161,7 +161,7 @@ fn declared(row: &keel::Row, member: i64, request: &Declaration) -> bool {
     .all(|same| same)
 }
 
-fn withdrawn(row: &keel::Row, member: i64, request: &Withdrawal) -> bool {
+fn matches(row: &keel::Row, member: i64, request: &Withdrawal) -> bool {
     [
         row.int("member") == Some(member),
         row.text("owner") == Some(request.owner.as_str()),

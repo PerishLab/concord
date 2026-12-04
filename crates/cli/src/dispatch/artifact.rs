@@ -1,5 +1,5 @@
 use super::{emit, explicit};
-use crate::args::artifact::{Command, Import};
+use crate::grammar::artifact::{Command, Import};
 use concord_core::{Coordinate, Estate, Removal, Result};
 use serde_json::json;
 

@@ -132,7 +132,7 @@ mod tests {
     use super::{BUDGET, CEILING, FIRST, Step, Wait, merged};
 
     #[test]
-    fn readback() {
+    fn confirmation() {
         let exact = pull(State::Merged, Some("merge"));
         assert_eq!(merged(&exact).expect("merged evidence"), "merge");
 

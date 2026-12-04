@@ -58,7 +58,7 @@ paths = ["crates/lib/src/estate/work/delivery/model.rs"]
 paths = [
     "crates/lib/src/runtime/build.rs",
     "crates/lib/src/runtime/config.rs",
-    "crates/cli/src/runtime/config/legacy.rs",
+    "crates/cli/src/runtime/config/selector.rs",
 ]
 syntax = "environment"
 

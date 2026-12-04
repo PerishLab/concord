@@ -7,7 +7,7 @@ mod steps;
 
 pub(in crate::dispatch) use settle::run as settle;
 
-use crate::args::close::{Command, Read};
+use crate::grammar::close::{Command, Read};
 use concord_core::{Coordinate, Error, Result};
 use model::{Envelope, Plan, State};
 use read::Reader;
@@ -20,7 +20,7 @@ pub(in crate::dispatch) async fn run(command: Command, output: bool) -> Result<(
         Command::Prepare(args) => {
             let reader = Reader {
                 coordinate: Coordinate::parse(&args.issue)?,
-                args: &args,
+                observe: &args,
             };
             let basis = reader.observe().await?.basis()?;
             if basis.issue.state != State::Open || !basis.issue.writable {
@@ -48,7 +48,7 @@ async fn apply(args: Read) -> Result<Value> {
         .map_err(untouched)?;
     let reader = Reader {
         coordinate: Coordinate::parse(&args.observe.issue).map_err(untouched)?,
-        args: &args.observe,
+        observe: &args.observe,
     };
     plan.validate(&reader.coordinate).map_err(untouched)?;
     let before = reader
@@ -97,7 +97,7 @@ async fn recover(args: Read) -> Result<Value> {
     let plan: Envelope = crate::dispatch::input::read(&args.input, "prepared Issue closure plan")?;
     let reader = Reader {
         coordinate: Coordinate::parse(&args.observe.issue)?,
-        args: &args.observe,
+        observe: &args.observe,
     };
     plan.validate(&reader.coordinate)?;
     let current = reader.observe().await?;

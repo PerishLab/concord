@@ -5,7 +5,7 @@ use super::{
     target::Target,
     wire::{self, Client},
 };
-use crate::args::project::Observe;
+use crate::grammar::project::Observe;
 use concord_core::Result;
 use runseal::github::board::{Detail, Section};
 use serde_json::{Value, json};
@@ -56,7 +56,7 @@ pub(super) async fn run(args: Observe, output: bool) -> Result<()> {
         ));
     }
     inspect::gaps(&collections, "collections", &mut diagnostics)?;
-    inspect::unknown(
+    inspect::diagnose(
         collections["items"]["nodes"]
             .as_array()
             .expect("collected items"),

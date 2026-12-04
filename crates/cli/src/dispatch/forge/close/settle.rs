@@ -1,12 +1,12 @@
 use super::input::Input;
 use super::model::{Envelope, Plan, State};
 use super::steps::{Prepared, Settle};
-use crate::args::close::Observe;
-use crate::args::settle::Args;
 use crate::dispatch::acceptance;
 use crate::dispatch::forge;
+use crate::grammar::close::Observe;
+use crate::grammar::settle;
 use concord_core::acceptance::{
-    Evaluation, History, Marker, Reference, Target, Verdict, check, checkboxes, digest, sections,
+    Evaluation, History, Marker, Reference, Target, Verdict, check, digest, sections, tally,
 };
 use concord_core::{Coordinate, Error, Result};
 use serde_json::{Value, json};
@@ -14,24 +14,24 @@ use serde_json::{Value, json};
 const PREVIEW: &str =
     "preview only; no provider writes occurred; pass --apply to execute explicitly";
 
-pub(in crate::dispatch) async fn run(args: Args, output: bool) -> Result<()> {
-    let coordinate = Coordinate::parse(&args.issue)?;
-    let input = Input::read(&args.input)?;
+pub(in crate::dispatch) async fn run(command: settle::Settle, output: bool) -> Result<()> {
+    let coordinate = Coordinate::parse(&command.issue)?;
+    let input = Input::read(&command.input)?;
     let execution = forge::execution()?;
     let observe = Observe {
-        issue: args.issue.clone(),
-        timeout: args.timeout,
-        pages: args.pages,
+        issue: command.issue.clone(),
+        timeout: command.timeout,
+        pages: command.pages,
     };
     let settle = Settle {
-        args,
+        command,
         observe,
         coordinate,
         input,
         execution,
     };
     let prepared = settle.prepare().await?;
-    let report = if settle.args.apply {
+    let report = if settle.command.apply {
         settle.apply(prepared).await?
     } else {
         settle.preview(&prepared)?
@@ -100,7 +100,7 @@ impl Settle {
             .reference
             .clone();
         conditions(&detailed.observation.acceptance, false)?;
-        let update = checklist(&detailed.body, self.args.checklist)?;
+        let update = checklist(&detailed.body, self.command.checklist)?;
         let body = update
             .as_ref()
             .map(|(text, _)| text.clone())
@@ -232,7 +232,7 @@ pub(super) fn conditions(evaluation: &Evaluation, settled: bool) -> Result<()> {
 
 fn checklist(body: &str, update: bool) -> Result<Option<(String, usize)>> {
     let section = sections(body).remove("acceptance").unwrap_or_default();
-    let (total, open) = checkboxes(&section);
+    let (total, open) = tally(&section);
     if total == 0 {
         return Err(Error::typed(
             "concord.settle.checklist",
@@ -252,7 +252,7 @@ fn checklist(body: &str, update: bool) -> Result<Option<(String, usize)>> {
     }
     let (updated, count) = check(body);
     let after = sections(&updated).remove("acceptance").unwrap_or_default();
-    let (_, remaining) = checkboxes(&after);
+    let (_, remaining) = tally(&after);
     if count != open || remaining != 0 {
         return Err(Error::typed(
             "concord.settle.checklist",

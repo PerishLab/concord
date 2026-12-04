@@ -1,4 +1,4 @@
-use super::Context;
+use super::Custody;
 use crate::{Error, Result};
 use plumb::delivery::native::{Context as Native, Evidence, Gate, Identity};
 use plumb::landing::Refusal;
@@ -38,7 +38,7 @@ struct Receipt<'a> {
 impl Review {
     pub const SHAPE: &str = r#"{"schema":"concord.manual-review/v1","verification":"manual","repository":"R_kgDOUsHIOQ","issue":"I_node","source":"40-hex-source","target":"40-hex-base","tree":"40-hex-tree","reason":"What was manually reviewed and why this exact change is acceptable"}"#;
 
-    pub(super) fn check(&self, context: &Context) -> Result<()> {
+    pub(super) fn check(&self, context: &Custody) -> Result<()> {
         admit(&context.member.integration)?;
         self.valid()?;
         if self.repository != context.member.integration.node || self.issue != context.node {

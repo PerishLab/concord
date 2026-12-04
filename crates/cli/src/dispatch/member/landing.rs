@@ -1,4 +1,4 @@
-use crate::args::member::Landing;
+use crate::grammar::member::Landing;
 use concord_core::{Error, Result};
 
 pub(super) fn run(command: &Landing) -> Result<()> {

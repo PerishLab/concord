@@ -36,7 +36,8 @@ pub(in crate::project) enum Action {
     },
     Field {
         name: String,
-        datatype: Data,
+        #[serde(rename = "datatype")]
+        kind: Data,
         options: Vec<Choice>,
     },
     Rename {

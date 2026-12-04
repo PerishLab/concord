@@ -1,7 +1,7 @@
 mod rebind;
 
 use super::emit;
-use crate::args::integration;
+use crate::grammar::integration;
 use crate::runtime::github;
 use concord_core::{Error, Estate, Integration, Register, Rename, Repository, Result};
 use serde_json::json;

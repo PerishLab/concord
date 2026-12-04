@@ -1,4 +1,4 @@
-use super::{Intent, Ready, Result, Seat, files, git, journal, refuse};
+use super::{Intent, Result, Seat, Snapshot, files, git, journal, refuse};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -69,7 +69,7 @@ pub(super) fn inventory(root: &Path) -> Result<files::Inventory> {
     Ok(result)
 }
 
-pub(super) fn exact(home: &Path, ready: &Ready) -> Result<()> {
+pub(super) fn exact(home: &Path, ready: &Snapshot) -> Result<()> {
     if inventory(&home.join("workspace"))? != ready.files
         || git::Git::new(home)?.tool()? != ready.git
     {
@@ -78,7 +78,7 @@ pub(super) fn exact(home: &Path, ready: &Ready) -> Result<()> {
     Ok(())
 }
 
-pub(super) async fn validate(home: &Path, ready: &Ready) -> Result<()> {
+pub(super) async fn validate(home: &Path, ready: &Snapshot) -> Result<()> {
     exact(home, ready)?;
     let estate = Seat::new(home).open().await?;
     if estate.identity() != ready.space || !estate.structure().await?.agrees() {
@@ -123,7 +123,7 @@ pub(super) fn discard(intent: &Intent) -> Result<()> {
     }
     let ready = journal::root(&intent.home).join("ready.json");
     if ready.try_exists()? {
-        exact(&staged, &super::Ready::read(&intent.home)?)?;
+        exact(&staged, &super::Snapshot::read(&intent.home)?)?;
     }
     files::erase(&staged, &inventory)
 }

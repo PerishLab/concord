@@ -1,6 +1,6 @@
 use super::projection::authority::{evidence, trust};
 use super::projection::{self, Checks, Complete, Connection, Fault, Projection, Readiness};
-use concord_core::acceptance::{Verdict, checkboxes, sections};
+use concord_core::acceptance::{Verdict, sections, tally};
 use concord_core::{Coordinate, Error, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -29,7 +29,7 @@ impl Projection {
             .map_err(|error| refuse(started, error))?;
         let texts = held.comments.iter().map(|comment| comment.body.as_str());
         let distribution = evidence(texts.chain([held.body.as_str()]), &authorities);
-        let args = crate::args::acceptance::Observe {
+        let args = crate::grammar::acceptance::Observe {
             issue: format!(
                 "{}/{}#{}",
                 coordinate.owner, coordinate.repository, coordinate.number
@@ -115,7 +115,7 @@ pub(in crate::dispatch) fn conditions(
         .get("acceptance")
         .map(String::as_str)
         .unwrap_or_default();
-    let (total, open) = checkboxes(acceptance);
+    let (total, open) = tally(acceptance);
     let checks = Checks {
         sections: missing.is_empty(),
         nonempty: total > 0,
@@ -209,7 +209,7 @@ fn required(kind: &str) -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use super::{checkboxes, outcome, sections};
+    use super::{outcome, sections, tally};
 
     #[test]
     fn evidence() {
@@ -217,7 +217,7 @@ mod tests {
             "## Outcome\nDone\n\n## Acceptance\n- [x] one\n- [ ] two\n\n## Non-goals\nNone\n";
         let held = sections(body);
         assert_eq!(held["outcome"], "Done");
-        assert_eq!(checkboxes(&held["acceptance"]), (2, 1));
+        assert_eq!(tally(&held["acceptance"]), (2, 1));
     }
 
     #[test]

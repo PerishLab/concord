@@ -8,10 +8,10 @@ use std::collections::BTreeSet;
 use super::clock::timestamp;
 use super::model::{Connection, Snapshot};
 use super::read::Scan;
-use crate::args::acceptance::Observe;
+use crate::grammar::acceptance::Observe;
 
 pub(super) struct Reader<'a> {
-    pub args: &'a Observe,
+    pub observe: &'a Observe,
     pub snapshot: &'a Snapshot,
     pub declaration: &'a Reference,
     pub closure: &'a Reference,
@@ -63,7 +63,7 @@ impl Reader<'_> {
     pub async fn complete(&self) -> Result<Freshness> {
         let mut events = Scan::default();
         let mut held = None;
-        for _ in 0..self.args.pages {
+        for _ in 0..self.observe.pages {
             let data = self.page(&events.cursor).await?;
             let issue = data.repository.issue;
             let current = Freshness {
