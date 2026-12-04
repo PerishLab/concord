@@ -22,7 +22,7 @@ pub async fn states(
         .iter()
         .map(|&number| u32::try_from(number).map_err(|_| provider("invalid Issue number")))
         .collect::<Result<Vec<_>>>()?;
-    let observed = github::call("issue.classify", || {
+    let observed = github::observe("issue.classify", || {
         client.classify(&repository.owner, &repository.name, &requested)
     })
     .map_err(|error| provider(github::describe(error)))?

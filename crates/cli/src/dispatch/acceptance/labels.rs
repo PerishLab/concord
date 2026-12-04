@@ -13,7 +13,7 @@ pub(super) async fn resolve(
 ) -> Result<String> {
     let coordinate = Coordinate::parse(&args.issue)?;
     let client = github::client(args.timeout).map_err(|error| super::fault("provider", error))?;
-    let found = github::call("issue.badge", || {
+    let found = github::observe("issue.badge", || {
         client.badge(&coordinate.owner, &coordinate.repository, target.label())
     })
     .map_err(|error| super::fault("provider", github::describe(error)))?

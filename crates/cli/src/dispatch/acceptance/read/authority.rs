@@ -15,7 +15,7 @@ pub(in crate::dispatch::acceptance) async fn manifest(
 ) -> Result<Option<Blob>> {
     let client =
         github::client(args.timeout).map_err(|error| super::super::fault("provider", error))?;
-    let found = github::call("pull.manifest", || {
+    let found = github::observe("pull.manifest", || {
         client.manifest(&header.coordinate.owner, &header.coordinate.repository)
     })
     .map_err(|error| super::super::fault("provider", github::describe(error)))?

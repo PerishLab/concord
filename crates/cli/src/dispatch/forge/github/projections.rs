@@ -66,7 +66,7 @@ pub async fn observe(
     for branch in branches {
         let selection = Selection::new(branch, None, State::Open, window)
             .map_err(|error| provider(github::describe(error)))?;
-        let slice = github::call("pull.listing", || {
+        let slice = github::observe("pull.listing", || {
             client.listing(&repository.owner, &repository.name, &selection)
         })
         .map_err(|error| provider(github::describe(error)))?

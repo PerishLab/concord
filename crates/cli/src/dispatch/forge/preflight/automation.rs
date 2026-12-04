@@ -129,7 +129,7 @@ fn slice(
 ) -> Result<(Vec<Entry>, Option<u32>), Diagnostic> {
     let client = github::client(bounds.timeout).map_err(fault)?;
     let size = u8::try_from(bounds.size).map_err(|_| fault("invalid page size"))?;
-    let listing = github::call("issue.list", || {
+    let listing = github::observe("issue.list", || {
         client.issues(&coordinate.owner, &coordinate.repository, page, size)
     })
     .map_err(|error| fault(github::describe(error)))?

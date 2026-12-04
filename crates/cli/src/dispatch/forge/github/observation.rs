@@ -106,7 +106,7 @@ impl Projection {
         let target = Target::new(&coordinate.owner, &coordinate.repository, number)
             .map_err(identity::diagnostic)?;
         let window = Window::new(100, None).map_err(identity::diagnostic)?;
-        let page = github::call("issue.labels", || native.client.labels(&target, &window))
+        let page = github::observe("issue.labels", || native.client.labels(&target, &window))
             .map_err(identity::diagnostic)?
             .value;
         if page.target != node || page.next.is_some() || page.rows.len() != page.total as usize {
@@ -140,7 +140,7 @@ impl Projection {
             pulls: request.pulls.clone(),
             comments: request.comments.clone(),
         };
-        let receipt = github::call("issue.snapshot", || {
+        let receipt = github::observe("issue.snapshot", || {
             native.client.snapshot(&target, size, &cursors)
         })
         .map_err(|error| provider("provider", identity::diagnostic(error).message()))?;

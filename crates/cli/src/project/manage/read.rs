@@ -150,7 +150,7 @@ impl Reader<'_> {
         let native = self.client.open()?;
         let mut nodes = Vec::new();
         for ids in issues.chunks(50) {
-            let values = github::call("project.candidates", || native.candidates(ids))
+            let values = github::observe("project.candidates", || native.candidates(ids))
                 .map_err(wire::provider)?
                 .value;
             if values.len() != ids.len() {
@@ -169,7 +169,7 @@ impl Reader<'_> {
             return Ok(Value::Null);
         };
         let native = self.client.open()?;
-        Ok(github::call("project.seat", || native.seat(repository))
+        Ok(github::observe("project.seat", || native.seat(repository))
             .map_err(wire::provider)?
             .value)
     }
@@ -179,7 +179,7 @@ impl Reader<'_> {
             return Ok(Value::Null);
         };
         let native = self.client.open()?;
-        let node = github::call("project.exists", || native.exists(origin))
+        let node = github::observe("project.exists", || native.exists(origin))
             .map_err(wire::provider)?
             .value;
         if node["id"] != *origin {

@@ -93,7 +93,7 @@ impl<'a> Native<'a> {
     }
 
     fn observe(&self) -> Result<String> {
-        let reply = github::call("issue.locate", || self.client.locate(&self.original))
+        let reply = github::observe("issue.locate", || self.client.locate(&self.original))
             .map_err(provider)?;
         match reply.value {
             Observation::Moved { moved }
@@ -106,7 +106,7 @@ impl<'a> Native<'a> {
                 ));
             }
         }
-        let issue = github::call("issue.show", || self.client.ticket(&self.destination))
+        let issue = github::observe("issue.show", || self.client.ticket(&self.destination))
             .map_err(provider)?
             .value;
         if issue.node != self.node {
@@ -136,7 +136,7 @@ impl<'a> Native<'a> {
         let mut record = None;
         for _ in 0..20 {
             let window = Window::new(50, after.as_deref()).map_err(provider)?;
-            let page = github::call("issue.comments", || {
+            let page = github::observe("issue.comments", || {
                 self.client.comments(&self.destination, &window)
             })
             .map_err(provider)?

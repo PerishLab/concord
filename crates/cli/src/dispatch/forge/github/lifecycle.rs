@@ -96,7 +96,7 @@ fn native(coordinate: &Coordinate, timeout: u64) -> Result<Repository> {
     let target = runseal::github::Target::new(&coordinate.owner, &coordinate.repository, number)
         .map_err(provider)?;
     let client = github::client(timeout).map_err(|error| fault("provider", error))?;
-    let raw = github::call("issue.show", || client.issue(&target))
+    let raw = github::observe("issue.show", || client.issue(&target))
         .map_err(provider)?
         .value;
     let writable = raw

@@ -32,7 +32,7 @@ impl<'a> Native<'a> {
             let input =
                 lifecycle::Selection::new(head, Some(base), runseal::github::State::All, window)
                     .map_err(diagnostic)?;
-            let slice = github::call("pull.listing", || {
+            let slice = github::observe("pull.listing", || {
                 self.client.listing(self.owner, self.repository, &input)
             })
             .map_err(diagnostic)?
@@ -72,7 +72,8 @@ impl<'a> Native<'a> {
 
     pub(super) fn view(&self, number: i64) -> Result<Pull> {
         let target = self.target(number)?;
-        let result = github::call("pull.show", || self.client.pull(&target)).map_err(diagnostic)?;
+        let result =
+            github::observe("pull.show", || self.client.pull(&target)).map_err(diagnostic)?;
         self.record(result.value)
     }
 
@@ -96,7 +97,7 @@ impl<'a> Native<'a> {
     pub(super) fn checks(&self, number: i64) -> Result<super::pull::Checks> {
         use runseal::github::{Window, rollup::Rollup};
         let target = self.target(number)?;
-        let head = github::call("pull.readiness", || self.client.readiness(&target))
+        let head = github::observe("pull.readiness", || self.client.readiness(&target))
             .map_err(diagnostic)?
             .value;
         let mut cursor = None;
@@ -105,7 +106,7 @@ impl<'a> Native<'a> {
         let mut rows = Vec::new();
         for _ in 0..100 {
             let window = Window::new(100, cursor.as_deref()).map_err(diagnostic)?;
-            let Rollup { pull, contexts, .. } = github::call("pull.rollup", || {
+            let Rollup { pull, contexts, .. } = github::observe("pull.rollup", || {
                 self.client.rollup(&target, &head.head, &window)
             })
             .map_err(diagnostic)?

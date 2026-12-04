@@ -48,7 +48,7 @@ pub(super) async fn confirm(client: &Client, issue: &Value) -> Result<()> {
     let id = issue["id"]
         .as_str()
         .ok_or_else(|| fault("identity", "selected Issue identity is unreadable"))?;
-    let observed = github::call("project.confirm", || native.confirm(id))
+    let observed = github::observe("project.confirm", || native.confirm(id))
         .map_err(wire::provider)?
         .value;
     if observed != *issue {

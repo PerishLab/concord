@@ -26,7 +26,7 @@ impl Native {
         cursors: [&Option<String>; 2],
     ) -> Result<(String, model::Issue)> {
         let [labels, comments] = windows(cursors)?;
-        let held = github::call("issue.acceptance", || {
+        let held = github::observe("issue.acceptance", || {
             self.client.acceptance(&self.target, &labels, &comments)
         })
         .map_err(provider)?
@@ -72,7 +72,7 @@ pub(super) fn relationships(
     cursors: [&Option<String>; 2],
 ) -> Result<relations::Repository> {
     let [children, blockers] = windows(cursors)?;
-    let held = github::call("issue.dependencies", || {
+    let held = github::observe("issue.dependencies", || {
         native
             .client
             .dependencies(&native.target, &children, &blockers)

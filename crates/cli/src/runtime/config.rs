@@ -8,6 +8,12 @@ use std::path::{Path, PathBuf};
 const RELEASES: &str = "https://releases.concord.perish.uk";
 const DEPOT: &str = "https://depot.concord.perish.uk";
 
+#[derive(Clone, Debug, Default, Cascade)]
+#[cascade(section)]
+pub struct Github {
+    pub retry: u8,
+}
+
 #[derive(Clone, Debug, Cascade)]
 #[plumb::config::prefix]
 pub struct Config {
@@ -15,6 +21,8 @@ pub struct Config {
     pub releases: String,
     pub depot: String,
     pub phase: Option<crate::phase::Binding>,
+    #[cascade(section)]
+    pub github: Github,
 }
 
 pub struct Loaded {
@@ -43,6 +51,7 @@ impl Default for Config {
             releases: RELEASES.to_string(),
             depot: DEPOT.to_string(),
             phase: None,
+            github: Github::default(),
         }
     }
 }
@@ -85,6 +94,7 @@ impl Config {
             releases: releases.map(str::to_string),
             depot: None,
             phase: None,
+            github: GithubPartial::default(),
         });
         let config = config.validate()?;
         Ok(Loaded {
@@ -115,6 +125,9 @@ impl Config {
         if !self.depot.starts_with("https://") && !self.depot.starts_with("http://") {
             return Err(Error::new("depot must be an http or https URL"));
         }
+        if self.github.retry > 8 {
+            return Err(Error::new("github.retry must be 0..=8"));
+        }
         Ok(self)
     }
 }
@@ -122,6 +135,11 @@ impl Config {
 impl Loaded {
     pub fn config(&self) -> &Config {
         &self.config
+    }
+    pub fn overlay(&mut self, retry: Option<u8>) {
+        if let Some(retry) = retry {
+            self.config.github.retry = retry;
+        }
     }
     pub fn provenance(&self) -> Value {
         self.selected.json()

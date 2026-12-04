@@ -17,7 +17,7 @@ impl Reader<'_> {
         let window = Window::new(100, cursor.as_deref()).map_err(provider)?;
         let pair =
             acceptance::Pair::new(&self.declaration.node, &self.closure.node).map_err(provider)?;
-        let held = github::call("issue.freshness", || {
+        let held = github::observe("issue.freshness", || {
             client.freshness(&target, &window, &pair)
         })
         .map_err(provider)?

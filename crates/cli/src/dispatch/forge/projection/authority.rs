@@ -25,7 +25,7 @@ impl Projection {
         let client = github::client(self.timeout).map_err(|error| provider("provider", error))?;
         let mut result = Vec::new();
         for repository in trusted {
-            let found = github::call("pull.manifest", || {
+            let found = github::observe("pull.manifest", || {
                 client.manifest(&repository.0, &repository.1)
             })
             .map_err(|error| provider("provider", github::describe(error)))?

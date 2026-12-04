@@ -13,7 +13,7 @@ pub(super) async fn read(client: &Client, binding: &Binding) -> Result<Value> {
     for _ in 0..20 {
         let window =
             runseal::github::Window::new(100, after.as_deref()).map_err(super::wire::provider)?;
-        let page = github::call("phase.definitions", || {
+        let page = github::observe("phase.definitions", || {
             client.definitions(&binding.owner, &window)
         })
         .map_err(super::wire::provider)?
