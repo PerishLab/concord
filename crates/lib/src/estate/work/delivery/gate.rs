@@ -1,5 +1,5 @@
 use super::process;
-use plumb::delivery::native::{Context, Evidence, Gate, Identity};
+use plumb::delivery::native::{Evidence, Gate, Identity, Scope};
 use plumb::landing::Refusal;
 use radicula_process::{Search, Tool};
 use serde::Serialize;
@@ -44,7 +44,7 @@ struct Receipt<'a> {
 
 impl Gate for Wharf {
     #[locus::trace(with = plumb::observation::view())]
-    fn verify(&self, context: &Context<'_>) -> Result<Evidence, Refusal> {
+    fn verify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal> {
         let world = World::read(context.root)?;
         process::run(&mut world.command(context.root, CHECK))?;
         process::suite(&mut world.command(context.root, TEST))?;
@@ -58,13 +58,13 @@ impl Gate for Wharf {
 }
 
 impl Identity for Wharf {
-    fn identify(&self, context: &Context<'_>) -> Result<Evidence, Refusal> {
+    fn identify(&self, context: &Scope<'_>) -> Result<Evidence, Refusal> {
         World::read(context.root)?.evidence(context)
     }
 }
 
 impl World {
-    fn evidence(self, context: &Context<'_>) -> Result<Evidence, Refusal> {
+    fn evidence(self, context: &Scope<'_>) -> Result<Evidence, Refusal> {
         let input = Receipt {
             authority: AUTHORITY,
             source: context.source,
