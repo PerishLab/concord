@@ -123,7 +123,7 @@ impl Estate {
                 write: &claims,
             })
             .map_err(|error| Error::typed("concord.boundary.refused", error.to_string()))?;
-            if !report.ok {
+            if !report.pass {
                 return Err(Error::typed(
                     "concord.boundary.outside",
                     format!("changes outside claim: {}", report.outside.join(", ")),

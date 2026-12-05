@@ -1,6 +1,6 @@
 use super::Custody;
 use crate::{Error, Result};
-use plumb::delivery::native::{Context as Native, Evidence, Gate, Identity};
+use plumb::delivery::native::{Evidence, Gate, Identity, Scope as Native};
 use plumb::landing::Refusal;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

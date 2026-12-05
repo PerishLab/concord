@@ -1,4 +1,4 @@
-use plumb::depot::v3::{Identity, Kind, Manifest, Marker, Object, Pointer, Publication};
+use plumb::depot::v3::{Entry, Identity, Kind, Manifest, Marker, Pointer, Publication};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
@@ -83,7 +83,7 @@ fn routes(source: &str, body: Vec<u8>) -> BTreeMap<String, Vec<u8>> {
             },
             kind: Kind::Skill,
         },
-        vec![Object {
+        vec![Entry {
             path: "SKILL.md".into(),
             sha256: plumb::skill::stamp(&body),
             size: body.len() as u64,
