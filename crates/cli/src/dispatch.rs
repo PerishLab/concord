@@ -96,6 +96,11 @@ pub async fn run(cli: grammar::Cli) -> Result<Completion> {
                 .await
                 .map(|()| Completion::Done);
         }
+        Command::Issue(args) if args.command.remote() => {
+            return forge::remote(args.command, cli.json, config.phase.as_ref())
+                .await
+                .map(|()| Completion::Done);
+        }
         Command::Skill(skill) => {
             return skill::run(config, skill.command, cli.json).map(|()| Completion::Done);
         }

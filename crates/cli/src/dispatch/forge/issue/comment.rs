@@ -13,6 +13,11 @@ const BODY: usize = 65_536;
 const SEMANTICS: &str =
     "execution fields are caller-environment observations, not identity or authority";
 
+pub enum Source<'a> {
+    File(&'a Path),
+    Inline(&'a str),
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Execution {
@@ -33,11 +38,18 @@ pub struct Declared {
     pub semantics: String,
 }
 
-pub async fn declare(coordinate: &Coordinate, input: &Path, timeout: u64) -> Result<Declared> {
-    let prose = read(input)?;
+pub async fn declare(
+    coordinate: &Coordinate,
+    source: Source<'_>,
+    timeout: u64,
+) -> Result<Declared> {
+    let text = match source {
+        Source::File(path) => read(path)?,
+        Source::Inline(body) => inline(body)?,
+    };
     let execution = execution()?;
     let signature = Signature::capture(&execution);
-    let body = render(&prose, &execution, Some(&signature))?;
+    let body = render(&text, &execution, Some(&signature))?;
     let issue = super::observe::issue(coordinate, timeout).await?;
     let reply = submit(&issue.node, &body, timeout).await?;
     verify(coordinate, &body, &reply)?;
@@ -127,6 +139,16 @@ fn legacy(execution: &Execution) -> String {
     format!("> {title}\n> concord session `{session}`{host}")
 }
 
+fn inline(body: &str) -> Result<String> {
+    if body.len() > BODY {
+        return Err(Error::typed(
+            "concord.issue.comment.limit",
+            format!("Issue comment input exceeds {BODY} bytes"),
+        ));
+    }
+    prose(body.to_string())
+}
+
 fn read(path: &Path) -> Result<String> {
     let bytes = if path == Path::new("-") {
         bounded(std::io::stdin().lock(), "stdin")?
@@ -139,6 +161,10 @@ fn read(path: &Path) -> Result<String> {
             format!("Issue comment input must be UTF-8: {error}"),
         )
     })?;
+    prose(body)
+}
+
+fn prose(body: String) -> Result<String> {
     if serde_json::from_str::<serde::de::IgnoredAny>(&body).is_ok() {
         return Err(Error::typed(
             "concord.issue.comment.json",
