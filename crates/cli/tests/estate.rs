@@ -1,5 +1,7 @@
 #[path = "seat/comment/mod.rs"]
 mod comment;
+#[path = "seat/issue/coordination/mod.rs"]
+mod coordination;
 #[path = "seat/delivery/mod.rs"]
 mod delivery;
 #[path = "seat/execution.rs"]

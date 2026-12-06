@@ -3,19 +3,19 @@ use crate::runtime::github;
 use runseal::github::{Outcome, Window};
 use std::collections::BTreeMap;
 
-pub(super) struct Request<'a> {
+pub(in crate::dispatch::forge) struct Request<'a> {
     pub bounds: &'a crate::grammar::issue::Bounds,
     pub query: &'a str,
 }
 
-pub(super) struct Search {
+pub(in crate::dispatch::forge) struct Search {
     pub issues: Vec<Entry>,
     pub diagnostics: Vec<Diagnostic>,
     pub complete: bool,
 }
 
 #[derive(Clone)]
-pub(super) struct Entry {
+pub(in crate::dispatch::forge) struct Entry {
     pub id: String,
     pub number: i64,
     pub url: String,
@@ -28,16 +28,16 @@ pub(super) struct Entry {
 }
 
 #[derive(Clone)]
-pub(super) struct Kind {
+pub(in crate::dispatch::forge) struct Kind {
     pub name: String,
 }
 
 #[derive(Clone)]
-pub(super) struct Repository {
+pub(in crate::dispatch::forge) struct Repository {
     pub name: String,
 }
 
-pub(super) async fn search(request: Request<'_>) -> Search {
+pub(in crate::dispatch::forge) async fn search(request: Request<'_>) -> Search {
     let mut issues = BTreeMap::new();
     let mut diagnostics = Vec::new();
     let mut cursor = None;

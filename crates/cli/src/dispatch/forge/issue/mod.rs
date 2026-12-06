@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub(super) mod comment;
-mod observe;
+mod comments;
+mod find;
+pub(super) mod observe;
 mod ship;
 mod signature;
 mod transfer;
@@ -25,18 +27,12 @@ struct Plan {
     observation: observe::Observed,
 }
 
-pub async fn run(
-    estate: &Estate,
+pub async fn remote(
     command: Command,
     output: bool,
     phase: Option<&crate::phase::Binding>,
 ) -> Result<()> {
     match command {
-        Command::Close { .. } => unreachable!("handled before estate open"),
-        Command::Settle(_) => unreachable!("handled before estate open"),
-        Command::Ship(_) => unreachable!("ship completion is handled by dispatch"),
-        Command::Phase { .. } => unreachable!("handled before estate open"),
-        Command::Bootstrap => unreachable!("handled before estate open"),
         Command::Brief {
             issue,
             size,
@@ -65,7 +61,6 @@ pub async fn run(
             value["phase"] = observed;
             emit(json!({"brief": value}), output)
         }
-        Command::Preflight { command } => preflight(estate, command, output, phase).await,
         Command::Graph {
             issue,
             size,
@@ -90,13 +85,55 @@ pub async fn run(
         Command::Comment {
             issue,
             input,
+            body,
             timeout,
         } => {
             let coordinate = Coordinate::parse(&issue)?;
-            let comment = comment::declare(&coordinate, &input, timeout).await?;
-            comment::output(comment, output)
+            let source = match body.as_deref() {
+                Some(text) => comment::Source::Inline(text),
+                None => comment::Source::File(&input),
+            };
+            let declared = comment::declare(&coordinate, source, timeout).await?;
+            comment::output(declared, output)
         }
-        Command::Delivery { .. } => unreachable!("delivery completion is handled by dispatch"),
+        Command::Comments(args) => {
+            let report = comments::run(&args).await?;
+            emit(json!({"comments": report}), output)
+        }
+        Command::Label(args) => {
+            let report = super::label::run(&args).await?;
+            emit(json!({"labels": report}), output)
+        }
+        Command::Find(args) => {
+            let report = find::run(&args).await?;
+            emit(json!({"find": report}), output)
+        }
+        _ => unreachable!("local issue commands require an open estate"),
+    }
+}
+
+pub async fn run(
+    estate: &Estate,
+    command: Command,
+    output: bool,
+    phase: Option<&crate::phase::Binding>,
+) -> Result<()> {
+    match command {
+        Command::Close { .. }
+        | Command::Settle(_)
+        | Command::Phase { .. }
+        | Command::Bootstrap
+        | Command::Brief { .. }
+        | Command::Graph { .. }
+        | Command::Ready(_)
+        | Command::Comment { .. }
+        | Command::Comments(_)
+        | Command::Label(_)
+        | Command::Find(_) => unreachable!("handled before estate open"),
+        Command::Ship(_) | Command::Delivery { .. } => {
+            unreachable!("completion is handled by dispatch")
+        }
+        Command::Preflight { command } => preflight(estate, command, output, phase).await,
         Command::Attach { issue, timeout } => {
             let coordinate = Coordinate::parse(&issue)?;
             let observed = observe::issue(&coordinate, timeout).await?;

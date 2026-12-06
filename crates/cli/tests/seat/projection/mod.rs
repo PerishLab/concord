@@ -15,13 +15,13 @@ mod snapshot;
 mod survey;
 
 #[cfg(unix)]
-mod unix {
+pub(super) mod unix {
     use super::super::spawn::{self, Reply, Request, Server};
     use serde_json::{Value, json};
     use std::path::Path;
     use std::process::Output;
 
-    pub(super) const PLUMB: &str = "[release]\nauthority = \"https://releases.plumb.perish.uk\"\n";
+    pub(crate) const PLUMB: &str = "[release]\nauthority = \"https://releases.plumb.perish.uk\"\n";
 
     #[test]
     fn projections() {
@@ -201,7 +201,7 @@ mod unix {
         handle(request, Some(PLUMB))
     }
 
-    pub(super) fn serve(declaration: Option<&str>) -> Server {
+    pub(crate) fn serve(declaration: Option<&str>) -> Server {
         let declaration = declaration.map(str::to_owned);
         Server::start(move |request| handle(request, declaration.as_deref()))
     }

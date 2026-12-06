@@ -1,7 +1,7 @@
 use crate::grammar::issue::Bounds;
 mod automation;
 mod existing;
-mod github;
+pub(super) mod github;
 
 pub(super) use existing::run as existing;
 

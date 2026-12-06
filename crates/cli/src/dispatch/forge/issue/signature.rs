@@ -18,6 +18,30 @@ pub struct Signature {
     session: Option<String>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(tag = "format")]
+pub enum Origin {
+    #[serde(rename = "v1")]
+    Legacy {
+        #[serde(flatten)]
+        execution: Execution,
+    },
+    #[serde(rename = "v2")]
+    Signed {
+        #[serde(flatten)]
+        signature: Signature,
+        summary: String,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Decoded {
+    #[serde(flatten)]
+    signature: Signature,
+    summary: String,
+}
+
 impl Signature {
     pub(crate) fn capture(execution: &Execution) -> Self {
         let (runtime, model) = concord_core::runtime();
@@ -91,6 +115,35 @@ impl Signature {
         .collect::<Vec<_>>()
         .join(" · ")
     }
+}
+
+pub(super) fn parse(body: &str) -> Option<Origin> {
+    let content = body.trim_end().strip_suffix("\n-->")?;
+    let (_, rest) = content.rsplit_once("<!-- concord.issue-comment/")?;
+    let (format, raw) = rest.split_once('\n')?;
+    match format {
+        "v2" => signed(raw),
+        "v1" => legacy(raw),
+        _ => None,
+    }
+}
+
+fn signed(raw: &str) -> Option<Origin> {
+    let decoded: Decoded = serde_json::from_str(raw).ok()?;
+    let known = label(&decoded.signature.agent).is_some();
+    let valid = known && decoded.signature.values() && decoded.summary == decoded.signature.text();
+    valid.then_some(Origin::Signed {
+        signature: decoded.signature,
+        summary: decoded.summary,
+    })
+}
+
+fn legacy(raw: &str) -> Option<Origin> {
+    let execution: Execution = serde_json::from_str(raw).ok()?;
+    let valid = !execution.agent.trim().is_empty()
+        && !execution.session.trim().is_empty()
+        && execution.host.as_deref().is_none_or(host);
+    valid.then_some(Origin::Legacy { execution })
 }
 
 fn token(value: &str) -> bool {
