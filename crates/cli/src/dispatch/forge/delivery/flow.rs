@@ -93,6 +93,7 @@ pub(in crate::dispatch::forge) async fn execute(
         timeout,
     };
     super::execution::run(permit, async {
+        let _watch = crate::runtime::github::watch();
         let mut wait = settle::Wait::new();
         loop {
             match flow.apply().await? {

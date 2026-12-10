@@ -46,10 +46,7 @@ pub(in crate::dispatch) async fn verify(
         ));
     };
     let Some(marker) = authority.record(&release.distribution) else {
-        return Ok(fact(
-            Verdict::Unmet,
-            "distribution is outside the repository release authority",
-        ));
+        return Ok(fact(Verdict::Unmet, crate::grammar::acceptance::OUTSIDE));
     };
     if marker.channel != "stable" || marker.marker != release.marker {
         return Ok(fact(
@@ -234,6 +231,17 @@ mod tests {
             reconcile(held(), Ok(Some(changed)))
                 .expect_err("changed record")
                 .contains("changed")
+        );
+    }
+
+    #[test]
+    fn outside() {
+        let held = fact(Verdict::Unmet, crate::grammar::acceptance::OUTSIDE);
+        assert_eq!(held.verdict, Verdict::Unmet);
+        assert_eq!(held.reason, crate::grammar::acceptance::OUTSIDE);
+        assert!(
+            held.reason
+                .contains("<authority>/v1/releases/stable/<marker>/distribution.json")
         );
     }
 

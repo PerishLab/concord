@@ -92,6 +92,8 @@ fn grammar() {
     assert!(help.contains("--check-checklist"));
     assert!(help.contains("--plan-dir"));
     assert!(help.contains("--apply"));
+    assert!(help.contains("<authority>/v1/releases/stable/<marker>/distribution.json"));
+    assert!(help.contains("authority.record"));
 }
 
 #[test]

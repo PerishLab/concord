@@ -129,9 +129,7 @@ fn release(reason: &str) -> &'static str {
     match reason {
         "no current release review" => "no current release review",
         "repository declares no release authority" => "repository declares no release authority",
-        "distribution is outside the repository release authority" => {
-            "distribution is outside the repository release authority"
-        }
+        crate::grammar::acceptance::OUTSIDE => crate::grammar::acceptance::OUTSIDE,
         "release review does not name one exact stable distribution" => {
             "release review does not name one exact stable distribution"
         }
@@ -250,6 +248,11 @@ mod tests {
                 "freshness",
                 "provider timestamps cannot order a change and review within the same second",
                 "provider timestamps cannot order a change and review within the same second",
+            ),
+            (
+                "release",
+                crate::grammar::acceptance::OUTSIDE,
+                crate::grammar::acceptance::OUTSIDE,
             ),
             (
                 "release",

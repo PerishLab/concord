@@ -130,6 +130,10 @@ fn foreign() {
     held.manifest["data"]["repository"]["object"]["text"] =
         "[release]\nauthority = \"https://foreign.example.org\"\n".into();
     held.check("unmet", "outside");
+    held.check(
+        "unmet",
+        "<authority>/v1/releases/stable/<marker>/distribution.json",
+    );
 }
 
 #[test]
@@ -212,4 +216,26 @@ fn old() {
             .iter()
             .any(|check| check["name"] == "release" && check["fact"]["verdict"] == "unknown")
     );
+}
+
+#[test]
+fn grammar() {
+    let scratch = tempfile::tempdir().unwrap();
+    for args in [
+        ["acceptance", "--help"].as_slice(),
+        ["acceptance", "evaluate", "--help"].as_slice(),
+        ["acceptance", "judge", "--help"].as_slice(),
+    ] {
+        let output = crate::spawn::concord(scratch.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let help = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            help.contains("<authority>/v1/releases/stable/<marker>/distribution.json"),
+            "{help}"
+        );
+        assert!(help.contains("authority.record"), "{help}");
+    }
 }
