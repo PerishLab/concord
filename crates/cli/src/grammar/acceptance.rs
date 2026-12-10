@@ -1,7 +1,12 @@
 use clap::{Args as Clap, Subcommand};
 use std::path::PathBuf;
 
+pub(crate) const OUTSIDE: &str = "distribution is outside the repository release authority; required exact stable distribution record URL contract <authority>/v1/releases/stable/<marker>/distribution.json";
+
 #[derive(Clap)]
+#[command(
+    after_help = "Release distribution must match authority.record(...) as the exact stable distribution record URL contract <authority>/v1/releases/stable/<marker>/distribution.json."
+)]
 pub struct Acceptance {
     #[command(subcommand)]
     pub command: Command,
@@ -11,7 +16,10 @@ pub struct Acceptance {
 pub enum Command {
     #[command(about = "Read complete current acceptance labels and comment history")]
     Show(Observe),
-    #[command(about = "Interpret acceptance against live review freshness without writes")]
+    #[command(
+        about = "Interpret acceptance against live review freshness without writes",
+        long_about = "Interpret acceptance against live review freshness without writes. Release distribution must match authority.record(...) as the exact stable distribution record URL contract <authority>/v1/releases/stable/<marker>/distribution.json."
+    )]
     Evaluate(Observe),
     #[command(
         about = "Check current PR closing references against an explicit head without writes"
@@ -29,7 +37,7 @@ pub enum Command {
     Amend(Prepare),
     #[command(
         about = "Prepare a closure attestation without provider writes or Issue closing",
-        long_about = "Prepare a closure attestation without provider writes or Issue closing. The caller must review the current Issue conditions and set marker.review to the SHA-256 of the exact Issue body, without trimming or newline normalization. This differs from plan.review, which binds the serialized Issue header. Preparation and apply refuse a closure whose marker.review differs from the current body; Concord never substitutes the reviewer's attestation. For a release target, a satisfied closure requires marker.release with valid JSON of the shape {\"marker\":\"release identifier string\",\"distribution\":\"distribution evidence string\",\"inclusion\":[\"reviewed inclusion evidence string\"]}; an unmet release closure may omit release, and a source closure may omit release or use null. The supplied judgment \"unmet\", verification \"manual\" and remaining entry are example choices, not the reviewer's decision: choose judgment, verification, evidence and remaining, and release when applicable, from the actual review. An unmodified example is refused by the existing reference/digest/review validation before any provider write; evidence and judgment remain the reviewer's findings, and Concord does not judge whether their text is a placeholder."
+        long_about = "Prepare a closure attestation without provider writes or Issue closing. The caller must review the current Issue conditions and set marker.review to the SHA-256 of the exact Issue body, without trimming or newline normalization. This differs from plan.review, which binds the serialized Issue header. Preparation and apply refuse a closure whose marker.review differs from the current body; Concord never substitutes the reviewer's attestation. For a release target, a satisfied closure requires marker.release with valid JSON of the shape {\"marker\":\"release identifier string\",\"distribution\":\"distribution evidence string\",\"inclusion\":[\"reviewed inclusion evidence string\"]}; distribution must match authority.record(...) as the exact stable distribution record URL contract <authority>/v1/releases/stable/<marker>/distribution.json; an unmet release closure may omit release, and a source closure may omit release or use null. The supplied judgment \"unmet\", verification \"manual\" and remaining entry are example choices, not the reviewer's decision: choose judgment, verification, evidence and remaining, and release when applicable, from the actual review. An unmodified example is refused by the existing reference/digest/review validation before any provider write; evidence and judgment remain the reviewer's findings, and Concord does not judge whether their text is a placeholder."
     )]
     Judge(Prepare),
     #[command(about = "Apply or recover one prepared acceptance plan without closing the Issue")]
@@ -51,6 +59,16 @@ pub struct Prepare {
     pub observe: Observe,
     #[arg(long, default_value = "-", value_name = "PATH|-")]
     pub input: PathBuf,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract() {
+        assert!(OUTSIDE.contains("<authority>/v1/releases/stable/<marker>/distribution.json"));
+    }
 }
 
 impl Command {

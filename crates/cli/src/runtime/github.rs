@@ -3,12 +3,16 @@ use std::cell::Cell;
 use std::net::SocketAddr;
 use std::panic::Location;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 thread_local! {
-    static RETRY: Cell<u8> = const { Cell::new(0) };
+    static RETRY: Cell<Option<u8>> = const { Cell::new(None) };
+    static WATCH: Cell<bool> = const { Cell::new(false) };
     static KIND: Cell<Kind> = const { Cell::new(Kind::Mutate) };
 }
+
+const POLL: u8 = 2;
+const DELAY: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -16,8 +20,29 @@ enum Kind {
     Mutate,
 }
 
-pub(crate) fn install(retry: u8) {
+pub(crate) fn install(retry: Option<u8>) {
     RETRY.with(|held| held.set(retry));
+}
+
+pub(crate) struct Watch;
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        WATCH.with(|held| held.set(false));
+    }
+}
+
+pub(crate) fn watch() -> Watch {
+    WATCH.with(|held| held.set(true));
+    Watch
+}
+
+fn budget() -> u8 {
+    match RETRY.with(Cell::get) {
+        Some(retry) => retry,
+        None if WATCH.with(Cell::get) => POLL,
+        None => 0,
+    }
 }
 
 pub(crate) fn client(timeout: u64) -> Result<Client, String> {
@@ -51,11 +76,16 @@ pub(crate) fn observe<T>(
 ) -> Result<Receipt<T>, Error> {
     KIND.with(|held| held.set(Kind::Observe));
     let site = Location::caller();
-    let budget = RETRY.with(Cell::get);
+    let budget = budget();
     let mut used = 0;
     loop {
         match invoke(site, operation, &run) {
-            Err(error) if used < budget && retryable(&error) => used += 1,
+            Err(error) if used < budget && retryable(&error) => {
+                used += 1;
+                if WATCH.with(Cell::get) {
+                    std::thread::sleep(DELAY);
+                }
+            }
             result => return result,
         }
     }
@@ -146,24 +176,40 @@ mod tests {
         }
     }
 
-    #[test]
-    fn quiet() {
-        install(0);
+    fn count(retry: Option<u8>, active: bool) -> (usize, Error) {
+        install(retry);
+        let _watch = active.then(watch);
         let hits = Cell::new(0);
         let error = observe("issue.show", || {
             hits.set(hits.get() + 1);
             Err::<Receipt<()>, _>(network())
         })
-        .expect_err("default");
-        assert_eq!(hits.get(), 1);
+        .expect_err("network");
+        (hits.get(), error)
+    }
+
+    #[test]
+    fn quiet() {
+        let (hits, error) = count(None, false);
+        assert_eq!(hits, 1);
         let text = describe(error);
         assert!(text.contains("--github-retry"), "{text}");
         assert!(text.contains("[github] retry"), "{text}");
     }
 
     #[test]
+    fn poll() {
+        let (hits, _) = count(None, true);
+        assert_eq!(hits, 3);
+        let (hits, _) = count(Some(0), true);
+        assert_eq!(hits, 1);
+        let (hits, _) = count(Some(1), true);
+        assert_eq!(hits, 2);
+    }
+
+    #[test]
     fn recovers() {
-        install(2);
+        install(Some(2));
         let hits = Cell::new(0);
         observe("issue.show", || {
             let next = hits.get() + 1;
@@ -176,7 +222,7 @@ mod tests {
 
     #[test]
     fn spent() {
-        install(1);
+        install(Some(1));
         let hits = Cell::new(0);
         let error = observe("issue.show", || {
             hits.set(hits.get() + 1);
@@ -189,7 +235,8 @@ mod tests {
 
     #[test]
     fn writes() {
-        install(5);
+        install(Some(5));
+        let _watch = watch();
         let hits = Cell::new(0);
         let error = call("pull.squash", || {
             hits.set(hits.get() + 1);
@@ -204,7 +251,7 @@ mod tests {
 
     #[test]
     fn refused() {
-        install(4);
+        install(Some(4));
         let hits = Cell::new(0);
         let error = observe("issue.show", || {
             hits.set(hits.get() + 1);

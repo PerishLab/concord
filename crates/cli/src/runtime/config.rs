@@ -28,6 +28,7 @@ pub struct Config {
 pub struct Loaded {
     config: Config,
     selected: Source,
+    stated: Option<u8>,
 }
 
 #[derive(Clone)]
@@ -73,8 +74,10 @@ impl Config {
         let file = selected(file)?;
         let mut config = Self::default();
         let mut source = Source::Default;
+        let mut stated = None;
         if let Some(file) = &file {
             let seen = selector::load(&file.path)?;
+            stated = seen.github.retry;
             if seen.home.is_some() {
                 source = Source::Config(file.clone());
             }
@@ -82,6 +85,7 @@ impl Config {
         }
         let environment = <Self as Cascade>::lookup(&Self::prefix(), &plumb::config::value)
             .map_err(|error| Error::new(error.to_string()))?;
+        stated = environment.github.retry.or(stated);
         if environment.home.is_some() {
             source = Source::Environment;
         }
@@ -100,6 +104,7 @@ impl Config {
         Ok(Loaded {
             config,
             selected: source,
+            stated,
         })
     }
 
@@ -139,7 +144,11 @@ impl Loaded {
     pub fn overlay(&mut self, retry: Option<u8>) {
         if let Some(retry) = retry {
             self.config.github.retry = retry;
+            self.stated = Some(retry);
         }
+    }
+    pub fn stated(&self) -> Option<u8> {
+        self.stated
     }
     pub fn provenance(&self) -> Value {
         self.selected.json()
@@ -209,5 +218,29 @@ impl File {
         } else {
             "platform-default"
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn stated() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        fs::create_dir_all(&home).unwrap();
+        let file = root.path().join("concord.toml");
+        fs::write(&file, format!("home = {:?}\n", home)).unwrap();
+        let loaded = Config::load(Some(&file), None, None, None).unwrap();
+        assert_eq!(loaded.stated(), None);
+        fs::write(&file, format!("home = {:?}\n[github]\nretry = 0\n", home)).unwrap();
+        let mut loaded = Config::load(Some(&file), None, None, None).unwrap();
+        assert_eq!(loaded.stated(), Some(0));
+        loaded.overlay(Some(3));
+        assert_eq!(loaded.stated(), Some(3));
+        loaded.overlay(Some(0));
+        assert_eq!(loaded.stated(), Some(0));
     }
 }

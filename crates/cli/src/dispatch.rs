@@ -53,7 +53,7 @@ pub async fn run(cli: grammar::Cli) -> Result<Completion> {
         cli.releases.as_deref(),
     )?;
     loaded.overlay(cli.retry);
-    crate::runtime::github::install(loaded.config().github.retry);
+    crate::runtime::github::install(loaded.stated());
     let config = loaded.config();
     let command = match cli.command {
         Command::Issue(args)
