@@ -191,7 +191,21 @@ impl Flow<'_> {
                     ],
                 },
             )
-            .await?;
+            .await
+            .map_err(|error| {
+                if error.code() != "concord.member.cleanup" {
+                    return error;
+                }
+                Error::detailed(
+                    error.code(),
+                    format!(
+                        "Pull request #{} was confirmed merged at {merge}. {error} Resume with concord issue delivery land {} --plan <prepared-file> using the same plan and proof authority.",
+                        held.number,
+                        self.plan.issue.identity()
+                    ),
+                    error.details().cloned().unwrap_or_default(),
+                )
+            })?;
         let report = provider.report(held);
         Ok(Outcome::Done(json!({
             "schema": "concord.issue-delivery-land/v3",

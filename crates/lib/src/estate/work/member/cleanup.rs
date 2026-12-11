@@ -1,4 +1,4 @@
-use crate::{Error, Result, git};
+use crate::{Error, Result, config, git};
 use std::future::Future;
 use std::path::Path;
 
@@ -15,10 +15,8 @@ pub(super) struct Cleanup<'a> {
 
 impl Cleanup<'_> {
     pub async fn complete(&self, change: impl Future<Output = Result<()>>) -> Result<()> {
+        self.remove()?;
         let source = git::at(self.source);
-        source
-            .remove(self.path)
-            .map_err(|error| self.failure(error))?;
         let reference = format!("refs/heads/{}", self.branch);
         self.retire(&reference)
             .map_err(|error| self.failure(error))?;
@@ -46,13 +44,36 @@ impl Cleanup<'_> {
     }
 
     pub async fn settle(&self, change: impl Future<Output = Result<()>>) -> Result<()> {
-        if let Err(error) = git::at(self.source).remove(self.path) {
-            return Err(self.failure(error));
-        }
+        self.remove()?;
         if let Err(error) = change.await {
             return Err(self.failure(error));
         }
         Ok(())
+    }
+
+    fn remove(&self) -> Result<()> {
+        self.depart().map_err(|error| {
+            self.diagnostic(format!(
+                "Cannot leave the Member directory before removal. {error}"
+            ))
+        })?;
+        git::at(self.source)
+            .remove(self.path)
+            .map_err(|error| self.failure(error))
+    }
+
+    fn depart(&self) -> std::io::Result<()> {
+        let root = self.path.parent().expect("derived Issue path");
+        let current = config::directory()?.canonicalize()?;
+        if !current.starts_with(root.canonicalize()?)
+            && !current.starts_with(self.path.canonicalize()?)
+        {
+            return Ok(());
+        }
+        match config::enter(self.source) {
+            Ok(()) => Ok(()),
+            Err(error) => config::enter(root.parent().ok_or(error)?),
+        }
     }
 
     fn failure(&self, error: Error) -> Error {
@@ -66,9 +87,15 @@ impl Cleanup<'_> {
                 "Member restoration refused: {error}; inspect concord cookbook concord.member.cleanup"
             ),
         };
+        self.diagnostic(format!("{error}. {recovery}"))
+    }
+
+    fn diagnostic(&self, message: String) -> Error {
         Error::detailed(
             "concord.member.cleanup",
-            format!("{error}; {recovery}"),
+            format!(
+                "{message}. If a process holds the Member directory, change to a directory outside the Issue seat in the shell that launched Concord and close editors or other processes holding files there. Then retry the original command."
+            ),
             serde_json::json!({"path": self.path, "branch": self.branch, "head": self.head}),
         )
     }
