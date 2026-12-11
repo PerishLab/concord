@@ -5,6 +5,8 @@ use keel::wire::Wire;
 use std::path::PathBuf;
 use std::process::Command;
 
+mod directory;
+
 async fn member(world: &World) -> (Finish, PathBuf) {
     let issue = admit(world, 1, "I_complete").await;
     world

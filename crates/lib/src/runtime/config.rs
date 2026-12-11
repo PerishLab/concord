@@ -1,9 +1,17 @@
 use crate::activity::{Agent, Operator};
 use crate::{Error, Result};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub(crate) fn variable(name: &str) -> Option<std::ffi::OsString> {
     std::env::var_os(name)
+}
+
+pub(crate) fn directory() -> std::io::Result<PathBuf> {
+    std::env::current_dir()
+}
+
+pub(crate) fn enter(path: &Path) -> std::io::Result<()> {
+    std::env::set_current_dir(path)
 }
 
 pub(crate) fn search(
@@ -13,7 +21,7 @@ pub(crate) fn search(
 }
 
 pub(crate) fn tools() -> std::result::Result<radicula_process::Search, String> {
-    let root = std::env::current_dir().map_err(|error| error.to_string())?;
+    let root = directory().map_err(|error| error.to_string())?;
     radicula_process::Search::new(&root, std::env::var_os("PATH"), std::env::var_os("PATHEXT"))
         .map_err(|error| error.to_string())
 }
