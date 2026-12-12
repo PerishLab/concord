@@ -1,6 +1,5 @@
-use super::super::delivery::pull::stale;
 use concord_core::Result;
-use concord_core::delivery::Preparation;
+use concord_core::delivery::{Preparation, diagnostics::Differences};
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -45,30 +44,30 @@ pub struct Report {
 }
 
 pub(crate) fn contract(pull: &Pull, preparation: &Preparation, repository: &str) -> Result<()> {
-    let expected = format!("https://github.com/{repository}/pull/{}", pull.number);
-    if pull.id.is_empty() || pull.number < 1 {
-        return refusal();
+    let mut differences = Differences::default();
+    super::identity::compare(&mut differences, pull, repository);
+    differences.compare("pull.base", &preparation.base, &pull.base);
+    differences.compare("pull.head", &preparation.candidate, &pull.head);
+    differences.compare("pull.narrative.title", &preparation.title, &pull.title);
+    differences.compare("pull.narrative.body", &preparation.body, &pull.body);
+    if pull.updated.is_empty() {
+        differences.miss(&["pull.updated"]);
     }
-    if pull.url != expected || pull.base != preparation.base {
-        return refusal();
+    if pull.state == State::Merged {
+        if pull.merge.is_none() {
+            differences.miss(&["pull.merge_commit"]);
+        }
+        if pull.merged.is_none() {
+            differences.miss(&["pull.merged_at"]);
+        }
+    } else {
+        differences.compare("pull.merge_commit", &false, &pull.merge.is_some());
+        differences.compare("pull.merged_at", &false, &pull.merged.is_some());
     }
-    if pull.head != preparation.candidate || pull.title != preparation.title {
-        return refusal();
+    if differences.empty() {
+        return Ok(());
     }
-    if pull.body != preparation.body || pull.updated.is_empty() {
-        return refusal();
-    }
-    let merged = pull.state == State::Merged;
-    if merged != pull.merge.is_some() || merged != pull.merged.is_some() {
-        return refusal();
-    }
-    Ok(())
-}
-
-fn refusal() -> Result<()> {
-    Err(stale(
-        "pull identity, base, head, narrative, state evidence, or update identity does not match the exact delivery plan",
-    ))
+    Err(differences.stale("pull readback"))
 }
 
 #[derive(Deserialize)]
@@ -229,6 +228,50 @@ mod tests {
                 "concord.delivery.stale"
             );
         }
+    }
+
+    #[test]
+    fn mixed() {
+        let changed = Pull {
+            base: "changed".into(),
+            title: "private title".into(),
+            body: "private body".into(),
+            merge: None,
+            updated: String::new(),
+            ..pull()
+        };
+        let error =
+            contract(&changed, &preparation(), "PerishLab/concord").expect_err("pull drift");
+        let details = error.details().expect("details");
+        assert_eq!(
+            details["changed"],
+            serde_json::json!(["pull.base", "pull.narrative.title", "pull.narrative.body"])
+        );
+        assert_eq!(
+            details["unobserved"],
+            serde_json::json!(["pull.updated", "pull.merge_commit"])
+        );
+        assert!(!error.message().contains("private"));
+    }
+
+    #[test]
+    fn observed() {
+        let mut current = pull();
+        super::super::identity::pull(&current, "PerishLab/concord").unwrap();
+        current.id.clear();
+        let error = super::super::identity::pull(&current, "PerishLab/concord").unwrap_err();
+        assert_eq!(
+            error.details().unwrap()["unobserved"],
+            serde_json::json!(["pull.identity"])
+        );
+        assert_eq!(error.details().unwrap()["changed"], serde_json::json!([]));
+        current.url = "https://github.com/private-other/concord/pull/28".into();
+        let error = super::super::identity::pull(&current, "PerishLab/concord").unwrap_err();
+        assert_eq!(
+            error.details().unwrap()["changed"],
+            serde_json::json!(["pull.url"])
+        );
+        assert!(!error.message().contains("private-other"));
     }
 
     fn pull() -> Pull {

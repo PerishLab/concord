@@ -30,15 +30,22 @@ fn native() {
         &seat.land("plumb", &prepared.stdout),
         "concord.delivery.authority",
     );
-    let mut tampered = envelope.clone();
-    tampered["plan"]["authority"]["evidence"]["digest"] = json!("0".repeat(64));
-    refused(
-        &seat.land(
+    for (field, replacement, changed) in [
+        ("digest", "0".repeat(64), "native.evidence"),
+        ("tree", "0".repeat(40), "source.tree"),
+    ] {
+        let mut tampered = envelope.clone();
+        tampered["plan"]["authority"]["evidence"][field] = json!(replacement);
+        let output = seat.land(
             "wharf-native",
             &serde_json::to_vec(&tampered).expect("tamper"),
-        ),
-        "concord.delivery.stale",
-    );
+        );
+        refused(&output, "concord.delivery.stale");
+        let error: Value = serde_json::from_slice(&output.stderr).expect("refusal");
+        assert_eq!(error["error"]["details"]["changed"], json!([changed]));
+        assert_eq!(error["error"]["details"]["unobserved"], json!([]));
+        assert_eq!(runs(&seat), 1, "Confirm must not rerun the native suite");
+    }
     assert!(!seat.space.join("pull-state").exists());
     let labels = json!({"nodes": [{"name": "needs:owner"}], "pageInfo": {"hasNextPage": false}});
     std::fs::write(seat.space.join("labels"), labels.to_string()).expect("needs");
@@ -100,7 +107,12 @@ fn projection() {
     let failed = seat.land("wharf-native", &prepared.stdout);
     refused(&failed, "concord.issue.projection.provider");
     let error = String::from_utf8(failed.stderr).expect("refusal");
-    assert!(error.contains("HTTP status Some(502)"), "{error}");
+    let diagnostic: Value = serde_json::from_str(&error).expect("Issue observation");
+    assert_eq!(diagnostic["error"]["details"]["changed"], json!([]));
+    assert_eq!(
+        diagnostic["error"]["details"]["unobserved"],
+        json!(["issue.snapshot", "issue.acceptance"])
+    );
     assert!(!error.contains("ghp_private"));
     std::fs::remove_file(&marker).expect("clear refusal");
     assert_eq!(

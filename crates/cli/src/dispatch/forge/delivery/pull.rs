@@ -1,7 +1,7 @@
 use super::adaptor::Client;
 pub(super) use super::adaptor::Merge;
 use super::git::Git;
-use concord_core::delivery::{Mode, Preparation};
+use concord_core::delivery::{Mode, Preparation, diagnostics::Differences};
 use concord_core::{Error, Reference, Result};
 use std::path::Path;
 
@@ -30,10 +30,9 @@ impl<'a> Service<'a> {
     ) -> Result<Self> {
         let observed = super::adaptor::repository(identity).await?;
         if observed != client.repository {
-            return Err(stale(format!(
-                "delivery repository {} is not worktree origin {observed}",
-                client.repository
-            )));
+            let mut differences = Differences::default();
+            differences.compare("delivery.repository", observed.as_str(), client.repository);
+            return Err(differences.stale("worktree origin"));
         }
         Ok(Self {
             preparation,
@@ -55,7 +54,9 @@ impl<'a> Service<'a> {
                 pull.state == State::Open || (merged(pull) && &pull.head == candidate)
             });
             if pulls.len() > 1 {
-                return Err(stale("more than one pull matches the exact projection"));
+                let mut differences = Differences::default();
+                differences.miss(&["pull.identity"]);
+                return Err(differences.stale("ambiguous pull projection"));
             }
             pulls.pop()
         };
@@ -96,7 +97,11 @@ impl<'a> Service<'a> {
         let arguments = arguments.iter().map(String::as_str).collect::<Vec<_>>();
         match Git::run(root, &arguments).await {
             Ok(_) => Ok(()),
-            Err(error) if rejected(error.message()) => Err(stale(error.message())),
+            Err(error) if rejected(error.message()) => {
+                let mut differences = Differences::default();
+                differences.miss(&["remote.refs"]);
+                Err(differences.stale("push rejected by remote lease"))
+            }
             Err(error) => Err(error),
         }
     }
@@ -159,10 +164,6 @@ pub(super) fn answer(output: std::process::Output, command: &str) -> Result<Stri
         "{command} failed: {}",
         String::from_utf8_lossy(&output.stderr).trim()
     )))
-}
-
-pub(crate) fn stale(message: impl Into<String>) -> Error {
-    Error::typed("concord.delivery.stale", message)
 }
 
 pub(crate) fn provider(message: impl Into<String>) -> Error {

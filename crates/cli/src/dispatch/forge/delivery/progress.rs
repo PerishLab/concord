@@ -1,7 +1,7 @@
 use super::adaptor;
 use crate::dispatch::Completion;
-use concord_core::delivery::{Plan, Resume};
-use concord_core::{Error, Result};
+use concord_core::Result;
+use concord_core::delivery::{Plan, Resume, diagnostics::Differences};
 
 pub(super) fn pending(plan: &Plan, pull: i64, output: bool) -> Result<Completion> {
     crate::dispatch::emit(
@@ -20,10 +20,9 @@ pub(super) fn pending(plan: &Plan, pull: i64, output: bool) -> Result<Completion
 
 pub(super) fn active(resumed: &Resume) -> Result<()> {
     if resumed.released {
-        return Err(Error::typed(
-            "concord.delivery.stale",
-            "released delivery cannot create or mutate a pull request",
-        ));
+        let mut differences = Differences::default();
+        differences.record("member.released");
+        return Err(differences.stale("provider mutation after Member release"));
     }
     Ok(())
 }

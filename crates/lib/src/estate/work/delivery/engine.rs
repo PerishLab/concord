@@ -1,8 +1,12 @@
 use super::super::authority::{self, Authorities};
+use super::diagnostics::Differences;
 use super::{
     Authority, Candidate, Check, Custody, Mode, Plan, Request, gate, manual, model, refused,
 };
 use crate::Result;
+use plumb::delivery::native::{self, Evidence, Gate, Identity, Scope};
+use plumb::landing::Refusal;
+use std::cell::RefCell;
 
 #[locus::trace(with = plumb::observation::view())]
 pub(super) fn prepare<A: Authorities>(
@@ -77,29 +81,91 @@ pub(super) fn revalidate<A: Authorities>(
         }
         Authority::Manual { evidence, review } => {
             review.check(context)?;
-            let expected = plan.delivery.native(evidence);
-            let gate = manual::Governance(review);
-            match check {
-                Check::Execute => plumb::delivery::native::revalidate(input, &expected, &gate),
-                Check::Confirm => plumb::delivery::native::confirm(input, &expected, &gate),
-            }
-            .map_err(refused)?;
+            recheck(
+                input,
+                &plan.delivery.native(evidence),
+                manual::Governance(review),
+                check,
+            )?;
         }
         Authority::Wharf { evidence } => {
             model::admit(&context.member.integration)?;
-            native(input, &plan.delivery.native(evidence), check).map_err(refused)?;
+            recheck(input, &plan.delivery.native(evidence), gate::Wharf, check)?;
         }
     }
     Ok(())
 }
 
-fn native(
+fn recheck(
     input: plumb::delivery::Request<'_>,
-    expected: &plumb::delivery::native::Plan,
+    expected: &native::Plan,
+    gate: impl Gate + Identity,
     check: Check,
-) -> std::result::Result<plumb::delivery::native::Plan, plumb::landing::Refusal> {
-    match check {
-        Check::Execute => plumb::delivery::native::revalidate(input, expected, &gate::Wharf),
-        Check::Confirm => plumb::delivery::native::confirm(input, expected, &gate::Wharf),
+) -> Result<()> {
+    let observed = Recorder {
+        gate,
+        expected,
+        differences: RefCell::new(Differences::default()),
+    };
+    let result = match check {
+        Check::Execute => native::revalidate(input, expected, &observed),
+        Check::Confirm => native::confirm(input, expected, &observed),
+    };
+    result.map(|_| ()).map_err(|error| {
+        if error.kind != "stale" {
+            return refused(error);
+        }
+        let mut differences = observed.differences.into_inner();
+        if !differences.changed() {
+            differences.miss(&["native.revalidation"]);
+        }
+        differences.stale("native gate")
+    })
+}
+
+struct Recorder<'a, G> {
+    gate: G,
+    expected: &'a native::Plan,
+    differences: RefCell<Differences>,
+}
+
+impl<G> Recorder<'_, G> {
+    fn record(&self, scope: &Scope<'_>, evidence: &Evidence) {
+        let mut differences = self.differences.borrow_mut();
+        let expected = self.expected;
+        differences.compare("source.commit", expected.source.as_str(), scope.source);
+        differences.compare("base.commit", expected.target.as_str(), scope.target);
+        differences.compare("source.tree", expected.evidence.tree.as_str(), scope.tree);
+        differences.compare(
+            "native.evidence",
+            &expected.evidence.authority,
+            &evidence.authority,
+        );
+        differences.compare(
+            "native.evidence",
+            &expected.evidence.digest,
+            &evidence.digest,
+        );
+        differences.compare(
+            "native.evidence.source",
+            &expected.evidence.source,
+            &evidence.source,
+        );
+    }
+}
+
+impl<G: Gate> Gate for Recorder<'_, G> {
+    fn verify(&self, scope: &Scope<'_>) -> std::result::Result<Evidence, Refusal> {
+        let evidence = self.gate.verify(scope)?;
+        self.record(scope, &evidence);
+        Ok(evidence)
+    }
+}
+
+impl<G: Identity> Identity for Recorder<'_, G> {
+    fn identify(&self, scope: &Scope<'_>) -> std::result::Result<Evidence, Refusal> {
+        let evidence = self.gate.identify(scope)?;
+        self.record(scope, &evidence);
+        Ok(evidence)
     }
 }

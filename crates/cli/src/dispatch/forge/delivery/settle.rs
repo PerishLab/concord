@@ -1,8 +1,8 @@
 use super::adaptor::Checks;
 use super::adaptor::Client;
 use super::git::Git;
-use super::pull::{Pull, State, stale};
-use concord_core::delivery::Preparation;
+use super::pull::{Pull, State};
+use concord_core::delivery::{Preparation, diagnostics::Differences};
 use concord_core::{Error, Result};
 use plumb::delivery::Squash;
 use std::time::Duration;
@@ -13,17 +13,43 @@ const CEILING: Duration = Duration::from_secs(30);
 const CYCLES: u32 = 20;
 
 pub async fn exact(preparation: &Preparation) -> Result<()> {
-    Git::fetch(&preparation.root).await?;
-    let source = Git::run(&preparation.root, &["rev-parse", "HEAD"]).await?;
-    let target = Git::run(
+    Git::fetch(&preparation.root).await.map_err(|error| {
+        let mut differences = Differences::default();
+        differences.miss(&["base.commit"]);
+        differences.refuse(error.code(), "final Git fetch")
+    })?;
+    refs(preparation, None, "before provider mutation").await
+}
+
+pub(super) async fn refs(
+    preparation: &Preparation,
+    refusal: Option<&str>,
+    stage: &str,
+) -> Result<()> {
+    let mut differences = Differences::default();
+    let source = match Git::run(&preparation.root, &["rev-parse", "HEAD"]).await {
+        Ok(source) => source,
+        Err(error) => {
+            differences.miss(&["source.commit"]);
+            return Err(differences.refuse(refusal.unwrap_or(error.code()), stage));
+        }
+    };
+    differences.compare("source.commit", &preparation.source, &source);
+    let target = match Git::run(
         &preparation.root,
         &["rev-parse", &format!("origin/{}", preparation.base)],
     )
-    .await?;
-    if source != preparation.source || target != preparation.target {
-        return Err(stale(
-            "source or base advanced before the next provider mutation",
-        ));
+    .await
+    {
+        Ok(target) => target,
+        Err(error) => {
+            differences.miss(&["base.commit"]);
+            return Err(differences.refuse(refusal.unwrap_or(error.code()), stage));
+        }
+    };
+    differences.compare("base.commit", &preparation.target, &target);
+    if differences.changed() {
+        return Err(differences.refuse(refusal.unwrap_or("concord.delivery.stale"), stage));
     }
     Ok(())
 }
@@ -47,8 +73,16 @@ pub fn merged(pull: &Pull) -> Result<String> {
             .as_ref()
             .map(|commit| commit.oid.clone())
             .filter(|commit| !commit.is_empty())
-            .ok_or_else(|| stale("merged pull has no merge commit")),
-        State::Closed => Err(stale("exact pull closed without merging")),
+            .ok_or_else(|| {
+                let mut differences = Differences::default();
+                differences.miss(&["pull.merge_commit"]);
+                differences.stale("merged pull readback")
+            }),
+        State::Closed => {
+            let mut differences = Differences::default();
+            differences.compare("pull.state", &State::Merged, &pull.state);
+            Err(differences.stale("closed pull readback"))
+        }
         State::Open => Err(Error::typed(
             "concord.delivery.incomplete",
             "merge command returned without merged-state provider readback",

@@ -69,4 +69,39 @@ mod tests {
             "concord.delivery.envelope"
         );
     }
+
+    #[test]
+    fn reference() {
+        let mut reference = super::adaptor::reference("PerishLab/concord", 7).unwrap();
+        super::adaptor::validate(&reference, "PerishLab/concord").unwrap();
+        reference.provider.clear();
+        reference.owner = "private-other".into();
+        let error = super::adaptor::validate(&reference, "PerishLab/concord").unwrap_err();
+        let details = error.details().unwrap();
+        assert_eq!(
+            details["changed"],
+            serde_json::json!(["pull.reference.repository"])
+        );
+        assert_eq!(
+            details["unobserved"],
+            serde_json::json!(["pull.reference.provider"])
+        );
+        assert!(!error.message().contains("private-other"));
+    }
+
+    #[test]
+    fn capabilities() {
+        for rollup in [
+            r#"{"statusCheckRollup":[{"__typename":"StatusContext","context":"gate","state":"UNKNOWN"}]}"#,
+            r#"{"statusCheckRollup":[{"__typename":"CheckRun","name":"gate","status":"COMPLETED","conclusion":null}]}"#,
+            r#"{"statusCheckRollup":[{"__typename":"CheckRun","name":"gate","status":"COMPLETED","conclusion":"UNSUPPORTED"}]}"#,
+        ] {
+            let decoded: super::super::github::pull::Rollup =
+                serde_json::from_str(rollup).expect("wire rollup");
+            assert_eq!(
+                decoded.qualified().expect_err("unsupported checks").code(),
+                "concord.delivery.adaptor"
+            );
+        }
+    }
 }

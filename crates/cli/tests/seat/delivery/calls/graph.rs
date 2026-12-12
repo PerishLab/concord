@@ -42,6 +42,22 @@ impl Config {
             return self.admission();
         }
         if query.contains("RunsealSnapshot") {
+            let remaining =
+                read(&self.root, "mutate-issue-after").and_then(|text| text.parse::<u32>().ok());
+            if let Some(remaining) = remaining {
+                if remaining == 0 {
+                    std::fs::write(self.root.join("issue-title"), "Private changed title")
+                        .expect("change Issue title");
+                    std::fs::remove_file(self.root.join("mutate-issue-after"))
+                        .expect("consume fixture");
+                } else {
+                    std::fs::write(
+                        self.root.join("mutate-issue-after"),
+                        (remaining - 1).to_string(),
+                    )
+                    .expect("count snapshots");
+                }
+            }
             return self.snapshot();
         }
         if query.contains("RunsealTimeline") {
@@ -123,7 +139,7 @@ impl Config {
             "id": "I_delivery",
             "number": 1,
             "url": self.url(),
-            "title": "Stream delivery plan",
+            "title": read(&self.root, "issue-title").unwrap_or_else(|| "Stream delivery plan".into()),
             "body": self.body(),
             "state": "OPEN",
             "updatedAt": "2026-09-29T00:00:00Z",
@@ -203,7 +219,7 @@ impl Config {
         json!({
             "id": "I_delivery",
             "number": 1,
-            "title": "Stream delivery plan",
+            "title": read(&self.root, "issue-title").unwrap_or_else(|| "Stream delivery plan".into()),
             "body": self.body(),
             "url": self.url(),
             "state": "OPEN",

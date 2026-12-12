@@ -93,8 +93,11 @@ impl Estate {
 
 pub(super) mod delivery {
     use super::super::super::integration::{self, TRACKING};
-    use super::super::delivery::{Authority, Member, member};
-    use super::super::{Release, stale as expired};
+    use super::super::Release;
+    use super::super::delivery::{
+        Authority, Member,
+        diagnostics::{self, Differences},
+    };
     use crate::estate::Scope;
     use crate::estate::{Estate, Guard, Proof};
     use crate::{Error, Reference, Result, git};
@@ -132,7 +135,7 @@ pub(super) mod delivery {
             self.identify(&guard.space)?;
             self.agreed(Scope::Issue(&request.issue)).await?;
             let anchor = self.issue(&request.issue).await?;
-            expired(anchor.revision, request.revision)?;
+            diagnostics::revision(request.revision, anchor.revision, "delivery completion")?;
             let held = self.integration(&request.issue).await?;
             if held != request.member.integration || held != guard.integration {
                 return Err(disagreement());
@@ -142,11 +145,15 @@ pub(super) mod delivery {
             }
             let active = match self.member(&request.issue).await {
                 Ok(held) => {
-                    if member(&held) != request.member {
-                        return Err(stale());
-                    }
-                    if held.proof.as_ref() != Some(&request.boundary) {
-                        return Err(stale());
+                    let mut differences = Differences::default();
+                    diagnostics::custody(
+                        &mut differences,
+                        &request.member,
+                        &request.boundary,
+                        &held,
+                    );
+                    if differences.changed() {
+                        return Err(differences.stale("delivery completion"));
                     }
                     let references = self.references(held.key, anchor.key).await?;
                     if references.as_slice() != [request.reference.clone()] {
@@ -159,7 +166,9 @@ pub(super) mod delivery {
                 }
                 Err(error) if error.code() == "concord.member.absent" => {
                     if !matches!(request.revision - request.prepared, 1 | 2) {
-                        return Err(stale());
+                        let mut differences = Differences::default();
+                        differences.record("issue.revision");
+                        return Err(differences.stale("completion of released Member"));
                     }
                     false
                 }
@@ -233,13 +242,6 @@ pub(super) mod delivery {
         Error::typed(
             "concord.delivery.integration",
             "registered Integration or delivery base changed",
-        )
-    }
-
-    fn stale() -> Error {
-        Error::typed(
-            "concord.delivery.stale",
-            "Member, Boundary, or released revision changed before completion",
         )
     }
 }
