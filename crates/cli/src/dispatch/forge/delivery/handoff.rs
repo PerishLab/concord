@@ -125,6 +125,11 @@ async fn drift(integration: &Integration, base: &str, remote: &Remote) -> Result
             "local": local,
             "remote": upstream,
             "auto": remote.auto,
+            "stage": "preparation base",
+            "changed": ["base.commit"],
+            "unobserved": [],
+            "inspect": delivery::diagnostics::INSPECT,
+            "next": delivery::diagnostics::PREPARE,
         }),
     ))
 }

@@ -1,11 +1,13 @@
 use super::super::{Estate, Proof};
+use super::Worktree;
 use super::authority::Authorities;
-use super::{Worktree, stale};
 use crate::estate::Scope;
 use crate::{Error, Reference, Result, claim, git};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[path = "diagnostics.rs"]
+pub mod diagnostics;
 #[path = "../delivery/engine.rs"]
 mod engine;
 #[path = "../delivery/execution.rs"]
@@ -122,10 +124,9 @@ pub async fn revalidate<A: Authorities>(
 ) -> Result<Validation> {
     let resumed = resume::<A>(estate, plan, snapshot).await?;
     if resumed.released {
-        return Err(Error::typed(
-            "concord.delivery.stale",
-            "delivery is already released and cannot perform another provider mutation",
-        ));
+        let mut differences = diagnostics::Differences::default();
+        differences.record("member.released");
+        return Err(differences.stale("before provider mutation"));
     }
     let context = context(estate, &plan.issue, resumed.revision).await?;
     engine::revalidate::<A>(&context, plan, (snapshot, observed), check)?;
@@ -145,7 +146,7 @@ async fn context(
 ) -> Result<Custody> {
     estate.agreed(Scope::Issue(issue)).await?;
     let anchor = estate.issue(issue).await?;
-    stale(anchor.revision, revision)?;
+    diagnostics::revision(revision, anchor.revision, "delivery custody")?;
     let member = estate.member(issue).await?;
     let boundary = member.proof.clone().ok_or_else(|| {
         Error::typed(
@@ -212,6 +213,14 @@ fn narrative(context: &Custody, request: &Request) -> Result<plumb::delivery::Na
     Ok(pull)
 }
 
+impl Plan {
+    pub fn outcome(&self, observed: &str) -> bool {
+        crate::acceptance::sections(&self.delivery.pull.body)
+            .get("outcome")
+            .is_some_and(|prepared| prepared != observed.trim())
+    }
+}
+
 impl Member {
     fn narrative(
         &self,
@@ -263,7 +272,32 @@ pub(super) fn agreement(
     let head = git::at(path).head()?;
     let digest = claim::digest(&member.claims);
     if let Some(reason) = proof.stale(&head, &digest) {
-        return Err(Error::typed("concord.delivery.boundary", reason));
+        let mut differences = diagnostics::Differences::default();
+        differences.compare(
+            "boundary.proof",
+            proof.schema.as_str(),
+            plumb::boundary::SCHEMA,
+        );
+        differences.compare("boundary.proof", proof.plumb.as_str(), crate::PLUMB);
+        differences.compare("boundary.claim", &proof.claim, &digest);
+        differences.compare("source.commit", &proof.head, &head);
+        if proof.head != head {
+            match (git::at(path).tree(&proof.head), git::at(path).tree(&head)) {
+                (Ok(prepared), Ok(current)) => {
+                    differences.compare("source.tree", &prepared, &current)
+                }
+                _ => differences.miss(&["source.tree"]),
+            }
+        }
+        let diagnostic = differences.refuse("concord.delivery.boundary", "Boundary proof");
+        return Err(Error::detailed(
+            diagnostic.code(),
+            format!("{reason}; {}", diagnostic.message()),
+            diagnostic
+                .details()
+                .cloned()
+                .expect("delivery diagnostic details"),
+        ));
     }
     Ok(())
 }
@@ -279,6 +313,11 @@ pub(super) fn member(member: &Worktree) -> Member {
 }
 
 fn refused(refusal: plumb::landing::Refusal) -> Error {
+    if refusal.kind == "stale" {
+        let mut differences = diagnostics::Differences::default();
+        differences.miss(&["kernel.revalidation"]);
+        return differences.stale("delivery kernel");
+    }
     Error::typed(
         format!("concord.delivery.{}", refusal.kind),
         refusal.message,

@@ -115,8 +115,11 @@ pub(super) mod delivery {
     use crate::{Error, Reference, Result, claim};
     use serde::Serialize;
 
-    use super::super::delivery::{Plan, SCHEMA, agreement, member};
-    use super::super::{Worktree, stale as expired};
+    use super::super::Worktree;
+    use super::super::delivery::{
+        Plan, SCHEMA, agreement,
+        diagnostics::{self, Differences},
+    };
 
     #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
     pub struct Resume {
@@ -190,14 +193,15 @@ pub(super) mod delivery {
         let path = estate.seat(anchor)?;
         let source = estate.source(&held)?;
         let proof = held.proof.as_ref().ok_or_else(|| {
-            Error::typed(
-                "concord.delivery.boundary",
-                "Member has no current Boundary proof",
-            )
+            let mut differences = Differences::default();
+            differences.record("boundary.present");
+            differences.refuse("concord.delivery.boundary", "active Member")
         })?;
         agreement(&source, &path, &held, proof)?;
-        if member(&held) != plan.member || proof != &plan.boundary {
-            return Err(stale());
+        let mut differences = Differences::default();
+        diagnostics::custody(&mut differences, &plan.member, &plan.boundary, &held);
+        if differences.changed() {
+            return Err(differences.stale("active Member"));
         }
         let references = estate.references(held.key, anchor.key).await?;
         if references.len() > 1 {
@@ -209,7 +213,7 @@ pub(super) mod delivery {
         let reference = references.into_iter().next();
         let replay = anchor.revision == plan.revision + 1 && reference.is_some();
         if anchor.revision != plan.revision && !replay {
-            expired(anchor.revision, plan.revision)?;
+            diagnostics::revision(plan.revision, anchor.revision, "active Member")?;
         }
         Ok(Resume {
             revision: anchor.revision,
@@ -220,7 +224,9 @@ pub(super) mod delivery {
 
     fn released(plan: &Plan, anchor: &Anchor) -> Result<Resume> {
         if !matches!(anchor.revision - plan.revision, 1 | 2) {
-            return Err(stale());
+            let mut differences = Differences::default();
+            differences.record("issue.revision");
+            return Err(differences.stale("released Member"));
         }
         Ok(Resume {
             revision: anchor.revision,
@@ -243,41 +249,41 @@ pub(super) mod delivery {
         fn validate(&self) -> Result<()> {
             let repository = self.integration.repository.identity();
             let path = self.estate.seat(self.anchor)?;
-            if self.plan.node != self.anchor.node || self.plan.issue != self.anchor.coordinate {
-                return Err(stale());
+            let mut differences = Differences::default();
+            let plan = self.plan;
+            differences.compare("issue.identity", &plan.node, &self.anchor.node);
+            differences.compare("issue.identity", &plan.issue, &self.anchor.coordinate);
+            differences.compare(
+                "integration.registration",
+                &plan.member.integration,
+                self.integration,
+            );
+            differences.snapshot(&plan.delivery.issue, self.snapshot);
+            differences.compare(
+                "delivery.repository",
+                &plan.delivery.repository,
+                &repository,
+            );
+            differences.compare("member.path", &plan.delivery.root, &path);
+            differences.compare("base.branch", &plan.delivery.base, &self.integration.branch);
+            differences.compare("member.branch", &plan.delivery.branch, &plan.member.branch);
+            differences.compare("source.commit", &plan.delivery.source, &plan.boundary.head);
+            if plan.delivery.pull.title != plan.delivery.issue.title {
+                differences.compare(
+                    "pull.narrative.title",
+                    &plan.delivery.pull.title,
+                    &self.snapshot.title,
+                );
             }
-            if &self.plan.member.integration != self.integration {
-                return Err(stale());
-            }
-            if self.plan.delivery.issue != *self.snapshot {
-                return Err(stale());
-            }
-            if self.plan.delivery.repository != repository || self.plan.delivery.root != path {
-                return Err(stale());
-            }
-            if self.plan.delivery.base != self.integration.branch {
-                return Err(stale());
-            }
-            if self.plan.delivery.branch != self.plan.member.branch {
-                return Err(stale());
-            }
-            if self.plan.delivery.source != self.plan.boundary.head {
-                return Err(stale());
-            }
-            if self.plan.delivery.pull.title != self.snapshot.title {
-                return Err(stale());
-            }
-            if self.plan.boundary.claim != claim::digest(&self.plan.member.claims) {
-                return Err(stale());
+            differences.compare(
+                "boundary.claim",
+                &plan.boundary.claim,
+                &claim::digest(&plan.member.claims),
+            );
+            if differences.changed() {
+                return Err(differences.stale("plan contract"));
             }
             Ok(())
         }
-    }
-
-    fn stale() -> Error {
-        Error::typed(
-            "concord.delivery.stale",
-            "Issue, Integration, Member, Boundary, source, base, narrative, or released revision changed",
-        )
     }
 }

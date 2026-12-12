@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::path::Path;
 use std::process::{Output, Stdio};
 
-fn invoke(space: &Path, server: Option<&Server>, extra: &[&str]) -> Output {
+pub(super) fn invoke(space: &Path, server: Option<&Server>, extra: &[&str]) -> Output {
     let mut command = spawn::concord(space);
     if let Some(server) = server {
         server.attach(&mut command);
@@ -246,17 +246,16 @@ fn failure() {
     refused(&output, "concord.delivery.provider");
     let error: Value = serde_json::from_slice(&output.stderr).expect("error JSON");
     let message = error["error"]["message"].as_str().expect("message");
-    assert!(message.contains("concord issue delivery land"), "{message}");
-    assert_eq!(
-        error["error"]["details"]["plan"],
-        plan.to_str().expect("path")
-    );
+    assert!(message.contains("concord issue brief"), "{message}");
     assert!(
-        error["error"]["details"]["resume"]
-            .as_str()
-            .expect("resume")
-            .contains("concord issue delivery land")
+        !message.contains("concord issue delivery land"),
+        "{message}"
     );
+    let details = &error["error"]["details"];
+    assert_eq!(details["plan"], plan.to_str().expect("path"));
+    assert_eq!(details["recovery"]["state"], "inspect");
+    assert!(details.get("resume").is_none());
+    assert!(details.get("envelope").is_none());
     assert!(plan.is_file());
     assert!(!space.join("fail-create").exists());
     let bytes = std::fs::read(&plan).expect("plan bytes");

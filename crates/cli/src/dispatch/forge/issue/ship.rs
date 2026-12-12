@@ -193,41 +193,42 @@ impl Runner<'_> {
     }
 
     fn failed(&self, prepared: &Prepared, error: Error) -> Error {
-        match self.retain(prepared) {
+        use delivery::diagnostics::{INSPECT, PREPARE, READBACK};
+        let cause = error.details();
+        let reported = cause.and_then(|details| details["next"].as_str());
+        let next = if reported == Some(PREPARE) {
+            PREPARE
+        } else {
+            READBACK
+        };
+        let guidance = if reported == Some(next) {
+            String::new()
+        } else {
+            format!(" To diagnose, {INSPECT}. Then {next}.")
+        };
+        let (retained, retention) = match self.retain(prepared) {
             Ok(path) => {
-                let resume = command(&prepared.plan, self.args.authority, &path);
-                let message = format!(
-                    "{}; retained plan at {}; resume with: {resume}",
-                    error.message(),
-                    path.display()
-                );
-                Error::detailed(
-                    error.code(),
-                    message,
-                    json!({
-                        "plan": path.display().to_string(),
-                        "resume": resume,
-                        "narrowed": prepared.narrowed,
-                        "proved": prepared.proved,
-                        "cause": error.details(),
-                    }),
-                )
+                let path = path.display().to_string();
+                let message = format!("Retained plan at {path}");
+                (Some(path), message)
             }
-            Err(save) => Error::detailed(
-                error.code(),
-                format!(
-                    "{}; plan could not be written ({}); resume with concord issue delivery land after saving the envelope",
-                    error.message(),
-                    save.message()
-                ),
-                json!({
-                    "envelope": prepared.envelope,
-                    "narrowed": prepared.narrowed,
-                    "proved": prepared.proved,
-                    "cause": error.details(),
-                }),
+            Err(_) => (None, "The plan could not be retained".to_string()),
+        };
+        Error::detailed(
+            error.code(),
+            format!(
+                "{}. {}.{guidance}",
+                error.message().trim_end_matches('.'),
+                retention
             ),
-        }
+            json!({
+                "plan": retained,
+                "recovery": {"state": if next == PREPARE { "changed" } else { "inspect" }, "inspect": INSPECT, "next": next},
+                "narrowed": prepared.narrowed,
+                "proved": prepared.proved,
+                "cause": cause,
+            }),
+        )
     }
 
     fn retain(&self, prepared: &Prepared) -> Result<PathBuf> {

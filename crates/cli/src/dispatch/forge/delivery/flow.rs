@@ -1,3 +1,7 @@
+#[path = "observed.rs"]
+mod observed;
+
+use self::observed::unavailable;
 use super::adaptor;
 pub(in crate::dispatch::forge) use super::execution::Outcome;
 use super::{SHAPE, branches, handoff::Refusal, pull, settle, version};
@@ -110,7 +114,10 @@ impl Flow<'_> {
     async fn apply(&self) -> Result<Outcome> {
         let integration = self.plan.member.integration.guard(self.estate)?;
         let observed = self.observe().await?;
-        let mut resumed = self.reenter(&observed.snapshot).await?;
+        let mut resumed = self
+            .reenter(&observed.snapshot)
+            .await
+            .map_err(|error| self.narrative(error, &observed))?;
         if !resumed.released {
             branches::clean(self.estate, &self.plan.member.integration, self.timeout).await?;
         }
@@ -259,34 +266,43 @@ impl Flow<'_> {
     }
 
     async fn mutation(&self, check: Check) -> Result<delivery::Validation> {
-        pull::fetch(&self.plan.delivery.root).await?;
+        pull::fetch(&self.plan.delivery.root)
+            .await
+            .map_err(|error| unavailable(&error, "Git fetch", &["base.commit", "remote.refs"]))?;
         pull::sync(
             &self.plan.delivery.root,
             &[&self.plan.delivery.branch, &self.plan.delivery.projection],
         )
-        .await?;
+        .await
+        .map_err(|error| unavailable(&error, "remote branch synchronization", &["remote.refs"]))?;
         let observed = self.observe().await?;
-        let ready = delivery::revalidate::<Plumb>(
+        let validation = delivery::revalidate::<Plumb>(
             self.estate,
             &self.plan,
             (&observed.snapshot, observed.observed),
             check,
         )
-        .await?;
+        .await;
+        let ready = match validation {
+            Ok(ready) => ready,
+            Err(error) => {
+                if error.code() == "concord.delivery.guard"
+                    || error
+                        .details()
+                        .is_some_and(|details| details["stage"] == "delivery kernel")
+                {
+                    settle::refs(
+                        &self.plan.delivery.preparation(),
+                        Some(error.code()),
+                        "Git refs after kernel refusal",
+                    )
+                    .await?;
+                }
+                return Err(self.narrative(error, &observed));
+            }
+        };
         settle::exact(&ready.preparation).await?;
         Ok(ready)
-    }
-
-    async fn observe(&self) -> Result<adaptor::Observation> {
-        adaptor::integration(&self.plan.member.integration).await?;
-        let observed = adaptor::observe(self.timeout, &self.plan.issue).await?;
-        if observed.acceptance != self.plan.acceptance {
-            return Err(Error::typed(
-                "concord.acceptance.changed",
-                "delivery acceptance target, declaration, closure or remaining obligations changed; prepare a fresh plan",
-            ));
-        }
-        Ok(observed)
     }
 
     async fn attach(&self, pull: &pull::Pull, revision: i64) -> Result<i64> {

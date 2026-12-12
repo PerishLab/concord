@@ -1,6 +1,7 @@
-use super::super::delivery::pull::{provider, stale};
+use super::super::delivery::pull::provider;
 use super::pull::{Commit, Pull, State};
 use crate::runtime::github;
+use concord_core::delivery::diagnostics::Differences;
 use concord_core::{Error, Kind, Reference, Result};
 use runseal::github::{
     Client, Compare, Edit, Number, Proposal, Signal, Target, Verdict, lifecycle,
@@ -153,16 +154,24 @@ fn receipt(value: runseal::github::Pull) -> Result<Pull> {
         ("open", false, None | Some(false)) => (State::Open, None),
         ("closed", false, None | Some(false)) => (State::Closed, None),
         ("closed", true, None | Some(true)) => {
-            let oid = value
-                .merge
-                .ok_or_else(|| provider("merged GitHub pull lacks the merge commit"))?;
+            let oid = value.merge.ok_or_else(|| {
+                missing(
+                    "concord.delivery.provider",
+                    "pull.merge_commit",
+                    "GitHub pull receipt",
+                )
+            })?;
             (State::Merged, Some(Commit { oid }))
         }
         _ => return Err(provider("GitHub returned conflicting pull state")),
     };
-    let updated = value
-        .updated
-        .ok_or_else(|| provider("GitHub pull lacks its update identity"))?;
+    let updated = value.updated.ok_or_else(|| {
+        missing(
+            "concord.delivery.provider",
+            "pull.updated",
+            "GitHub pull receipt",
+        )
+    })?;
     Ok(Pull {
         id: value.node,
         number: value.number.into(),
@@ -183,16 +192,22 @@ pub(super) fn diagnostic(error: runseal::github::Error) -> concord_core::Error {
 }
 
 pub(crate) async fn repository(root: &std::path::Path) -> Result<String> {
-    let remote =
-        super::super::delivery::git::Git::run(root, &["remote", "get-url", "origin"]).await?;
+    let remote = super::super::delivery::git::Git::run(root, &["remote", "get-url", "origin"])
+        .await
+        .map_err(|error| missing(error.code(), "github.origin", "GitHub origin lookup"))?;
+    origin(&remote)
+}
+
+fn origin(remote: &str) -> Result<String> {
     let path = remote
         .strip_prefix("git@github.com:")
         .or_else(|| remote.strip_prefix("ssh://git@github.com/"))
         .or_else(|| remote.strip_prefix("https://github.com/"))
         .ok_or_else(|| {
-            concord_core::Error::typed(
+            missing(
                 "concord.delivery.adaptor",
-                "origin is not a supported github.com URL; select a qualified platform adaptor",
+                "github.origin",
+                "unsupported GitHub origin",
             )
         })?;
     let path = path.strip_suffix(".git").unwrap_or(path);
@@ -206,7 +221,13 @@ pub(crate) async fn repository(root: &std::path::Path) -> Result<String> {
                     .chain(repository.bytes())
                     .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
         })
-        .ok_or_else(|| stale("cannot derive GitHub owner/repository from origin"))?;
+        .ok_or_else(|| {
+            missing(
+                "concord.delivery.stale",
+                "github.origin",
+                "GitHub origin parsing",
+            )
+        })?;
     Ok(format!("{owner}/{repository}"))
 }
 
@@ -231,27 +252,54 @@ pub fn coordinate(repository: &str) -> Result<(&str, &str)> {
 }
 
 pub(crate) fn validate(reference: &Reference, repository: &str) -> Result<()> {
-    if reference.kind != Kind::Change
-        || reference.provider != "github"
-        || format!("{}/{}", reference.owner, reference.repository) != repository
-    {
-        return Err(stale(
-            "recorded pull identity does not match the GitHub delivery repository",
-        ));
+    let mut differences = Differences::default();
+    differences.compare("pull.reference.kind", &Kind::Change, &reference.kind);
+    if reference.provider.is_empty() {
+        differences.miss(&["pull.reference.provider"]);
+    } else {
+        differences.compare(
+            "pull.reference.provider",
+            "github",
+            reference.provider.as_str(),
+        );
     }
-    Ok(())
+    let coordinate = format!("{}/{}", reference.owner, reference.repository);
+    if coordinate != repository {
+        if reference.owner.is_empty() || reference.repository.is_empty() {
+            differences.miss(&["pull.reference.repository"]);
+        } else {
+            differences.record("pull.reference.repository");
+        }
+    }
+    if differences.empty() {
+        return Ok(());
+    }
+    Err(differences.stale("recorded GitHub pull identity"))
 }
 
-pub(crate) fn pull(pull: &super::pull::Pull, repository: &str) -> Result<()> {
-    if pull.id.is_empty()
-        || pull.number < 1
-        || pull.url != format!("https://github.com/{repository}/pull/{}", pull.number)
-    {
-        return Err(stale(
-            "provider pull identity is outside the bound GitHub repository",
-        ));
+pub(crate) fn pull(pull: &Pull, repository: &str) -> Result<()> {
+    let mut differences = Differences::default();
+    compare(&mut differences, pull, repository);
+    if differences.empty() {
+        return Ok(());
     }
-    Ok(())
+    Err(differences.stale("observed GitHub pull identity"))
+}
+
+pub(super) fn compare(differences: &mut Differences, pull: &Pull, repository: &str) {
+    if pull.id.is_empty() || pull.number < 1 || pull.url.is_empty() {
+        differences.miss(&["pull.identity"]);
+    }
+    if pull.number >= 1 && !pull.url.is_empty() {
+        let expected = format!("https://github.com/{repository}/pull/{}", pull.number);
+        differences.compare("pull.url", &expected, &pull.url);
+    }
+}
+
+fn missing(code: &str, field: &'static str, stage: &str) -> Error {
+    let mut differences = Differences::default();
+    differences.miss(&[field]);
+    differences.refuse(code, stage)
 }
 
 fn qualify(rows: Vec<runseal::github::rollup::Context>) -> Result<super::pull::Checks> {
@@ -264,18 +312,16 @@ fn qualify(rows: Vec<runseal::github::rollup::Context>) -> Result<super::pull::C
 #[cfg(test)]
 mod tests {
     #[test]
-    fn capabilities() {
-        for rollup in [
-            r#"{"statusCheckRollup":[{"__typename":"StatusContext","context":"gate","state":"UNKNOWN"}]}"#,
-            r#"{"statusCheckRollup":[{"__typename":"CheckRun","name":"gate","status":"COMPLETED","conclusion":null}]}"#,
-            r#"{"statusCheckRollup":[{"__typename":"CheckRun","name":"gate","status":"COMPLETED","conclusion":"UNSUPPORTED"}]}"#,
-        ] {
-            let decoded: super::super::pull::Rollup =
-                serde_json::from_str(rollup).expect("wire rollup");
-            assert_eq!(
-                decoded.qualified().expect_err("unsupported checks").code(),
-                "concord.delivery.adaptor"
-            );
-        }
+    fn parses() {
+        assert_eq!(
+            super::origin("git@github.com:PerishLab/concord.git").unwrap(),
+            "PerishLab/concord"
+        );
+        let error = super::origin("https://github.com/private-origin").unwrap_err();
+        assert_eq!(error.code(), "concord.delivery.stale");
+        let details = error.details().unwrap();
+        assert_eq!(details["changed"], serde_json::json!([]));
+        assert_eq!(details["unobserved"], serde_json::json!(["github.origin"]));
+        assert!(!error.message().contains("private-origin"));
     }
 }

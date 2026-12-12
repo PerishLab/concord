@@ -1,3 +1,6 @@
+#[path = "calls/diagnostics.rs"]
+mod diagnostics;
+
 use super::super::spawn::Server;
 use super::provider::consume;
 use super::unix::prepare;
@@ -145,10 +148,18 @@ fn failures() {
 #[test]
 fn drift() {
     use super::super::execution::unix::git;
-    for (change, code) in [
-        ("source", "concord.delivery.boundary"),
-        ("base", "concord.delivery.guard"),
-        ("acceptance", "concord.acceptance.changed"),
+    for (change, code, fields) in [
+        (
+            "source",
+            "concord.delivery.boundary",
+            &["source.commit", "source.tree"][..],
+        ),
+        ("base", "concord.delivery.guard", &["base.commit"]),
+        (
+            "acceptance",
+            "concord.acceptance.changed",
+            &["issue.narrative.acceptance", "issue.acceptance"],
+        ),
     ] {
         let fixture = tempfile::tempdir().expect("fixture");
         let seat = Probe::open(fixture.path());
@@ -174,6 +185,17 @@ fn drift() {
         let refused = seat.poll(&plan, true);
         assert_eq!(refused.status.code(), Some(1));
         refuses(&refused, code);
+        let details = diagnostics::diagnostic(&refused);
+        for field in fields {
+            assert!(
+                details["changed"]
+                    .as_array()
+                    .expect("fields")
+                    .contains(&json!(field)),
+                "{details}"
+            );
+        }
+        assert_eq!(details["unobserved"], json!([]));
         assert!(!space.join("gate-marks").exists());
         assert!(!space.join("merge-attempts").exists());
         assert!(space.join("workspace/issues/I_delivery/worktree").is_dir());
