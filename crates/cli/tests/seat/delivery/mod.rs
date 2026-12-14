@@ -25,6 +25,8 @@ mod settled;
 #[path = "calls/ship.rs"]
 mod ship;
 #[cfg(unix)]
+mod transport;
+#[cfg(unix)]
 mod unix {
     use super::super::execution::unix::{git, repository, text};
     use super::super::spawn::{self, Server};

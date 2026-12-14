@@ -1,5 +1,5 @@
 use super::pull::{answer, provider};
-use concord_core::Result;
+use concord_core::{Result, transport};
 use std::collections::BTreeSet;
 use std::path::Path;
 use tokio::process::Command;
@@ -8,7 +8,7 @@ pub(crate) struct Git;
 
 impl Git {
     pub async fn fetch(root: &Path) -> Result<()> {
-        Self::run(root, &["fetch", "--prune", "origin"])
+        Self::read(root, &["fetch", "--prune", "origin"])
             .await
             .map(|_| ())
     }
@@ -20,7 +20,7 @@ impl Git {
             .collect::<Vec<_>>();
         let mut args = vec!["ls-remote", "--heads", "origin"];
         args.extend(refs.iter().map(String::as_str));
-        let listed = Self::run(root, &args).await?;
+        let listed = Self::read(root, &args).await?;
         let present = listed
             .lines()
             .filter_map(|line| line.split_once('\t')?.1.strip_prefix("refs/heads/"))
@@ -29,7 +29,7 @@ impl Git {
             let tracking = format!("refs/remotes/origin/{branch}");
             if present.contains(branch) {
                 let spec = format!("+refs/heads/{branch}:{tracking}");
-                Self::run(root, &["fetch", "--no-tags", "origin", &spec]).await?;
+                Self::read(root, &["fetch", "--no-tags", "origin", &spec]).await?;
             } else if !Self::optional(root, &tracking).await?.is_empty() {
                 Self::run(root, &["update-ref", "-d", &tracking]).await?;
             }
@@ -49,6 +49,34 @@ impl Git {
         } else {
             String::new()
         })
+    }
+
+    #[locus::trace(with = plumb::observation::view())]
+    pub async fn read(root: &Path, args: &[&str]) -> Result<String> {
+        let budget = if transport::idempotent(args) {
+            transport::budget()
+        } else {
+            0
+        };
+        let mut used = 0;
+        loop {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(root)
+                .output()
+                .await
+                .map_err(|error| provider(format!("cannot run git: {error}")))?;
+            if output.status.success() {
+                return answer(output, "git");
+            }
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if used < budget && transport::transient(&stderr) {
+                used += 1;
+                tokio::time::sleep(transport::delay(used)).await;
+                continue;
+            }
+            return answer(output, "git");
+        }
     }
 
     #[locus::trace(with = plumb::observation::view())]

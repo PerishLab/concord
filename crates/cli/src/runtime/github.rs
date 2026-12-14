@@ -22,6 +22,7 @@ enum Kind {
 
 pub(crate) fn install(retry: Option<u8>) {
     RETRY.with(|held| held.set(retry));
+    concord_core::transport::install(retry);
 }
 
 pub(crate) struct Watch;
