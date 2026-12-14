@@ -155,7 +155,7 @@ fn book() -> Cookbook {
         entry(
             "concord.issue.projection.provider",
             "The native GitHub provider request refused a read of the current Issue. Its structured outcome, HTTP status and request ID are reported without secrets or provider response bodies. Transient network read failures hint --github-retry and [github] retry.",
-            "Read the current Issue with concord issue brief and independently inspect the exact pull and candidate before resuming. Transient network reads stay single-shot unless you opt into --github-retry or [github] retry. Post-plan land check and merge-state polling use two extra transient retries when retry is unset; --github-retry 0 or retry = 0 stays fail-fast. Writes stay single-shot. Once readable unchanged facts are available, re-run the same prepared land: it revalidates the Issue, acceptance, candidate, base and gate authority. If any prepared fact changed, prepare again. Never bypass the refused read or replay a provider merge directly.",
+            "Read the current Issue with concord issue brief and independently inspect the exact pull and candidate before resuming. Transient network reads stay single-shot unless you opt into --github-retry or [github] retry. Post-plan land check, merge-state polling, and idempotent read-only remote Git operations (fetch and ls-remote) use two extra transient retries when retry is unset; --github-retry 0 or retry = 0 stays fail-fast. Deterministic errors, writes, and git push stay single-shot. Once readable unchanged facts are available, re-run the same prepared land: it revalidates the Issue, acceptance, candidate, base and gate authority. If any prepared fact changed, prepare again. Never bypass the refused read or replay a provider merge directly.",
             (
                 "Retain the refusal, exact plan, pull and candidate. Do not infer a timeout, authentication failure or API outage from an unknown diagnostic.",
                 "Current facts are readable and exact-plan revalidation succeeds; the native delivery reads back the merge before settling the Member.",
@@ -164,7 +164,7 @@ fn book() -> Cookbook {
         entry(
             "concord.delivery.provider",
             "The native GitHub provider request could not complete or confirm a pull-request mutation. Transient network write failures direct the caller to the retained --plan; Concord never replays the write.",
-            "Observe the retained --plan and the exact repository, head branch, and pull request on GitHub before any further write. If the mutation already happened, resume from that provider state; otherwise fix the Runseal profile token or provider state and re-run the prepared delivery. Never replay the failed write.",
+            "Observe the retained --plan and the exact repository, head branch, and pull request on GitHub before any further write. Idempotent read-only remote Git fetch and ls-remote use two extra transient transport retries when retry is unset (--github-retry 0 or [github] retry = 0 stays fail-fast); git push and provider writes stay single-shot. If the mutation already happened, resume from that provider state; otherwise fix the Runseal profile token or provider state and re-run the prepared delivery. Never replay the failed write.",
             (
                 "Retain the provider diagnostic (HTTP status and request ID) and inspect the exact pull-request coordinate and current head OID.",
                 "GitHub reports the intended pull request at the prepared head and Concord can confirm it.",

@@ -216,7 +216,7 @@ async fn listed(root: &Path, remote: &str) -> Result<Vec<(String, &'static str, 
                 .ok_or_else(|| provider("malformed local branch record"))
         })
         .collect::<Result<Vec<_>>>()?;
-    for line in Git::run(root, &["ls-remote", "--heads", remote])
+    for line in Git::read(root, &["ls-remote", "--heads", remote])
         .await?
         .lines()
     {

@@ -30,4 +30,5 @@ pub use estate::{
     Worktree,
 };
 pub use estate::{authority, delivery, landing};
+pub use git::transport;
 pub use protocol::PLUMB;

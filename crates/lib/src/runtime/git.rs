@@ -6,6 +6,8 @@ use std::process::Command;
 mod delta;
 #[path = "git/identity.rs"]
 mod identity;
+#[path = "git/transport.rs"]
+pub mod transport;
 
 pub(crate) use identity::Identities;
 
@@ -69,12 +71,44 @@ impl Checkout<'_> {
 
     pub fn fetch(&self, remote: &str, branch: &str) -> Result<String> {
         let source = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-        self.run(&["fetch", "--no-tags", remote, &source])?;
+        self.remote(&["fetch", "--no-tags", remote, &source])?;
         self.text(&[
             "rev-parse",
             "--verify",
             &format!("refs/remotes/{remote}/{branch}^{{commit}}"),
         ])
+    }
+
+    #[locus::trace(with = crate::observation::view().as_ref().map(crate::observation::borrow))]
+    fn remote(&self, args: &[&str]) -> Result<String> {
+        let root = native(self.root);
+        let budget = if transport::idempotent(args) {
+            transport::budget()
+        } else {
+            0
+        };
+        let mut used = 0;
+        loop {
+            let output = command()
+                .arg("-C")
+                .arg(&root)
+                .args(args)
+                .output()
+                .map_err(|error| Error::new(format!("cannot run git: {error}")))?;
+            if output.status.success() {
+                return Ok(String::from_utf8_lossy(&output.stdout).trim().to_string());
+            }
+            let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            if used < budget && transport::transient(&error) {
+                used += 1;
+                std::thread::sleep(transport::delay(used));
+                continue;
+            }
+            return Err(Error::new(format!(
+                "git {} failed: {error}",
+                args.join(" ")
+            )));
+        }
     }
 
     pub fn merge(&self, left: &str, right: &str) -> Result<String> {

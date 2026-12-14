@@ -36,7 +36,7 @@ pub struct Cli {
         long = "github-retry",
         global = true,
         value_parser = clap::value_parser!(u8).range(0..=8),
-        help = "Extra GitHub read-only retries for transient network errors; default 0, post-plan delivery polling uses 2 when unset, writes stay single-shot"
+        help = "Extra read-only retries for transient transport errors; GitHub reads default 0, post-plan delivery polling and read-only remote Git (fetch/ls-remote) use 2 when unset, 0 stays fail-fast, writes and git push stay single-shot"
     )]
     pub retry: Option<u8>,
     #[command(subcommand)]
