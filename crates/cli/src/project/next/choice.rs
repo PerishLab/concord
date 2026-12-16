@@ -9,6 +9,7 @@ pub(super) fn select<'a>(
     items: &'a Value,
     scope: &Scope<'_>,
     project: &Value,
+    mut skip: impl FnMut(&Value, &str),
 ) -> Result<Option<&'a Value>> {
     let items = items
         .as_array()
@@ -25,11 +26,23 @@ pub(super) fn select<'a>(
             continue;
         }
         match issue["state"].as_str() {
-            Some("CLOSED") => continue,
+            Some("CLOSED") => {
+                skip(item, "closed");
+                continue;
+            }
             Some("OPEN") => {}
             _ => return Err(fault("schema", "ordinary Issue lifecycle is unreadable")),
         }
-        if planning::selected(item, scope.cycle, "iterationId")? != scope.period["id"].as_str() {
+        let cycle = planning::selected(item, scope.cycle, "iterationId")?;
+        if cycle != scope.period["id"].as_str() {
+            skip(
+                item,
+                if cycle.is_none() {
+                    "missing-planning-fields"
+                } else {
+                    "outside-active-cycle"
+                },
+            );
             continue;
         }
         identity(issue, project)?;
@@ -53,6 +66,14 @@ pub(super) fn select<'a>(
             scope.priority(item)?;
             return Ok(Some(item));
         }
+        skip(
+            item,
+            if needs {
+                "needs-label"
+            } else {
+                "open-native-blockers"
+            },
+        );
     }
     Ok(None)
 }

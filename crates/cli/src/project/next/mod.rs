@@ -1,19 +1,24 @@
 mod choice;
+mod explain;
 mod read;
 pub(in crate::project) mod scope;
 #[cfg(test)]
 mod tests;
 
 use super::{fault, wire::Client};
-use crate::grammar::project::Observe;
+use crate::grammar::project::Next;
 use concord_core::Result;
 use serde_json::{Value, json};
 
 pub(super) async fn run(
-    args: Observe,
+    args: Next,
     output: bool,
     phase: Option<&crate::phase::Binding>,
 ) -> Result<()> {
+    let Next {
+        observe: args,
+        explain,
+    } = args;
     let client = Client::new(args.timeout);
     let started = super::now();
     let state = read::state(&client, &args).await?;
@@ -23,7 +28,7 @@ pub(super) async fn run(
             "current calendar day is outside the supported range",
         )
     })?;
-    let mut result = select(&state, day)?;
+    let mut result = select(&state, day, explain)?;
     if !result["issue"].is_null() {
         read::confirm(&client, &result["issue"]).await?;
         let issue = &result["issue"];
@@ -61,6 +66,8 @@ pub(super) async fn run(
     );
     if output {
         crate::output::value(json!({"next":result,"version":1}), true);
+    } else if explain {
+        explain::print(&result);
     } else if let Some(url) = result["issue"]["url"].as_str()
         && crate::output::line(format_args!(
             "{url}\n{}\n{}",
@@ -73,19 +80,29 @@ pub(super) async fn run(
     Ok(())
 }
 
-fn select(state: &Value, day: i64) -> Result<Value> {
+fn select(state: &Value, day: i64, explain: bool) -> Result<Value> {
+    let mut trace = explain.then(|| explain::Trace::new(state));
     if state["project"]["closed"] == true {
         let mut result = empty("Project is closed");
         result["availability"] = json!("closed");
-        return Ok(result);
+        return Ok(explain::finish(trace, result));
     }
     let (scope, availability) = scope::Scope::inspect(&state["fields"], day)?;
     let Some(scope) = scope else {
         let mut result = empty("planning fields or current cycle are missing or ambiguous");
         result["availability"] = json!(availability);
-        return Ok(result);
+        return Ok(explain::finish(trace, result));
     };
-    let item = choice::select(&state["items"], &scope, &state["project"])?;
+    let item = choice::select(
+        &state["items"],
+        &scope,
+        &state["project"],
+        |item, reason| {
+            if let Some(trace) = &mut trace {
+                trace.skip(item, reason);
+            }
+        },
+    )?;
     let mut result = json!({"issue":null,"item":null,"priority":null,"cycle":scope.period,"fields":{"cycle":scope.cycle,"priority":scope.priority},"availability":"ready","reason":"no eligible ordinary open Issue in the current cycle"});
     if let Some(item) = item {
         result["item"] = item["id"].clone();
@@ -95,7 +112,7 @@ fn select(state: &Value, day: i64) -> Result<Value> {
             "first eligible ordinary open Issue in current-cycle native item order; priority is reported without reranking"
         );
     }
-    Ok(result)
+    Ok(explain::finish(trace, result))
 }
 
 fn empty(reason: &str) -> Value {

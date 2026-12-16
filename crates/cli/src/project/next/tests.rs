@@ -32,7 +32,7 @@ fn day(date: &str) -> i64 {
 #[test]
 fn ordered() {
     let state = state();
-    let next = select(&state, day("2026-10-22")).unwrap();
+    let next = select(&state, day("2026-10-22"), false).unwrap();
     assert_eq!(next["item"], "first");
     assert_eq!(next["priority"]["name"], "Low");
     assert_eq!(next["cycle"]["id"], "c1");
@@ -66,7 +66,7 @@ fn skipped() {
             _ => unreachable!(),
         }
         assert_eq!(
-            select(&state, day("2026-10-22")).unwrap()["item"],
+            select(&state, day("2026-10-22"), false).unwrap()["item"],
             "second",
             "{mode}"
         );
@@ -85,7 +85,7 @@ fn observations() {
         .unwrap()
         .remove(1);
     first["fieldValues"]["totalCount"] = json!(1);
-    let next = select(&state, day("2026-10-22")).unwrap();
+    let next = select(&state, day("2026-10-22"), false).unwrap();
     assert_eq!(next["item"], "first");
     assert!(next["priority"].is_null());
 }
@@ -98,10 +98,16 @@ fn calendar() {
     assert_eq!(day("2000-03-01") - day("2000-02-28"), 2);
     assert_eq!(day("2100-03-01") - day("2100-02-28"), 1);
     let state = state();
-    assert!(select(&state, day("2026-10-20")).unwrap()["issue"].is_null());
-    assert_eq!(select(&state, day("2026-10-21")).unwrap()["item"], "first");
-    assert_eq!(select(&state, day("2026-10-27")).unwrap()["item"], "first");
-    assert!(select(&state, day("2026-10-28")).unwrap()["issue"].is_null());
+    assert!(select(&state, day("2026-10-20"), false).unwrap()["issue"].is_null());
+    assert_eq!(
+        select(&state, day("2026-10-21"), false).unwrap()["item"],
+        "first"
+    );
+    assert_eq!(
+        select(&state, day("2026-10-27"), false).unwrap()["item"],
+        "first"
+    );
+    assert!(select(&state, day("2026-10-28"), false).unwrap()["issue"].is_null());
 }
 
 #[test]
@@ -136,7 +142,7 @@ fn abstention() {
             _ => unreachable!(),
         }
         assert!(
-            select(&state, day("2026-10-22")).unwrap()["issue"].is_null(),
+            select(&state, day("2026-10-22"), false).unwrap()["issue"].is_null(),
             "{mode}"
         );
     }
@@ -174,6 +180,69 @@ fn incomplete() {
             }
             _ => unreachable!(),
         }
-        assert!(select(&state, day("2026-10-22")).is_err(), "{mode}");
+        assert!(select(&state, day("2026-10-22"), true).is_err(), "{mode}");
+        assert!(select(&state, day("2026-10-22"), false).is_err(), "{mode}");
     }
+}
+
+#[test]
+fn explanation() {
+    let mut sample = state();
+    let today = day("2026-10-22");
+    assert_eq!(
+        select(&sample, day("2026-10-28"), true).unwrap()["explanation"]["outcome"],
+        "no-active-cycle"
+    );
+    sample["project"]["url"] = json!("https://github.com/orgs/PerishLab/projects/25");
+    let url = "https://github.com/PerishLab/wangluo/issues/20";
+    let issue = &mut sample["items"][0]["content"];
+    issue["url"] = json!("https://github.com/PerishLab/seatrial/issues/165");
+    issue["blockedBy"] = connection(vec![
+        json!({"id":"external","url":url,"state":"OPEN"}),
+        json!({"id":"I_second","state":"OPEN"}),
+        json!({"id":"resolved","state":"CLOSED"}),
+    ]);
+    let plain = select(&sample, today, false).unwrap();
+    let mut explained = select(&sample, today, true).unwrap();
+    assert_eq!(explained, select(&sample, today, true).unwrap());
+    let report = explained
+        .as_object_mut()
+        .unwrap()
+        .remove("explanation")
+        .unwrap();
+    assert_eq!(plain, explained);
+    assert_eq!(plain["item"], "second");
+    let skipped = &report["skipped"][0];
+    assert_eq!(skipped["reasons"], json!(["open-native-blockers"]));
+    assert_eq!(skipped["blockers"].as_array().unwrap().len(), 2);
+    assert_eq!(skipped["blockers"][0]["url"], url);
+    assert_eq!(skipped["blockers"][0]["scope"], "outside-project");
+    assert_eq!(skipped["blockers"][1]["scope"], "inside-project");
+    sample["items"][1]["content"]["labels"] = connection(vec![json!({"name":"needs:input"})]);
+    let mut closed = item("closed", "h");
+    closed["content"]["state"] = json!("CLOSED");
+    let mut missing = item("missing", "l");
+    missing["fieldValues"] = connection(vec![]);
+    sample["items"]
+        .as_array_mut()
+        .unwrap()
+        .extend([closed, missing]);
+    let empty = &select(&sample, today, true).unwrap()["explanation"];
+    assert_eq!(empty["outcome"], "no-eligible-work");
+    for (index, reason) in [
+        (1, "needs-label"),
+        (2, "closed"),
+        (3, "missing-planning-fields"),
+    ] {
+        assert_eq!(empty["skipped"][index]["reasons"][0], reason);
+    }
+    sample["items"][3]["content"] = Value::Null;
+    let partial = &select(&sample, today, true).unwrap()["explanation"];
+    assert_eq!(partial["outcome"], "unknown");
+    assert_eq!(partial["skipped"][0]["blockers"][0]["scope"], "unknown");
+    sample["fields"] = json!([]);
+    assert_eq!(
+        select(&sample, today, true).unwrap()["explanation"]["outcome"],
+        "missing-planning-fields"
+    );
 }
