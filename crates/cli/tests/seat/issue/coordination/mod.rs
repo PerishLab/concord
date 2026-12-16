@@ -1,5 +1,7 @@
 #[cfg(unix)]
 mod comments;
+#[cfg(windows)]
+mod cwd;
 #[cfg(unix)]
 mod find;
 #[cfg(unix)]

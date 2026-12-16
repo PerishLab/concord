@@ -164,3 +164,117 @@ fn occupied() {
     assert!(repo.registered(&path).expect("restored registration"));
     assert!(git::at(&path).clean().expect("restored clean source"));
 }
+
+#[test]
+fn windows() {
+    use super::super::directory::within;
+    use std::path::Path;
+
+    let worktree = Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc\worktree");
+    let verbatim =
+        Path::new(r"\\?\C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc\worktree");
+
+    assert!(within(worktree, verbatim, true));
+    assert!(within(verbatim, worktree, true));
+    assert!(within(
+        Path::new(r"c:\users\dev\appdata\local\concord\workspace\issues\i_abc\worktree\crates\lib"),
+        verbatim,
+        true
+    ));
+    assert!(within(
+        Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc\worktree\sub\.."),
+        worktree,
+        true
+    ));
+    assert!(within(
+        Path::new(r"\\?\UNC\server\share\issues\I_abc\worktree\nested"),
+        Path::new(r"\\SERVER\Share\issues\I_abc\worktree"),
+        true
+    ));
+
+    assert!(!within(
+        Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc\worktree-sibling"),
+        worktree,
+        true
+    ));
+    assert!(!within(
+        Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_other\worktree"),
+        worktree,
+        true
+    ));
+    assert!(!within(
+        Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc"),
+        worktree,
+        true
+    ));
+    assert!(!within(
+        Path::new(r"C:\Users\Dev\AppData\Local\concord\workspace\issues\I_abc\worktree\.."),
+        worktree,
+        true
+    ));
+    assert!(!within(Path::new(r"C:\Users\Dev\repo"), worktree, true));
+}
+
+#[test]
+fn unix() {
+    use super::super::directory::within;
+    use std::path::Path;
+
+    let worktree = Path::new("/home/dev/concord/workspace/issues/I_abc/worktree");
+    assert!(within(worktree, worktree, false));
+    assert!(within(
+        Path::new("/home/dev/concord/workspace/issues/I_abc/worktree/crates/lib"),
+        worktree,
+        false
+    ));
+    assert!(!within(
+        Path::new("/home/dev/concord/workspace/issues/I_abc/Worktree"),
+        worktree,
+        false
+    ));
+    assert!(!within(
+        Path::new("/home/dev/concord/workspace/issues/I_abc/worktree-other"),
+        worktree,
+        false
+    ));
+    assert!(!within(
+        Path::new("/home/dev/concord/workspace/issues/I_abc"),
+        worktree,
+        false
+    ));
+}
+
+#[test]
+fn preflight() {
+    let temp = tempfile::tempdir().expect("fixture");
+    let worktree = temp.path().join("issues").join("I_abc").join("worktree");
+    let nested = worktree.join("crates").join("lib");
+    let sibling = temp.path().join("issues").join("I_other").join("worktree");
+    let integration = temp.path().join("repo");
+    std::fs::create_dir_all(&nested).expect("nested");
+    std::fs::create_dir_all(&sibling).expect("sibling");
+    std::fs::create_dir_all(&integration).expect("integration");
+
+    for occupied in [&worktree, &nested] {
+        let error = super::super::directory::check(occupied, &worktree)
+            .expect_err("inside worktree refused");
+        assert_eq!(error.code(), "concord.member.cwd");
+        assert!(
+            error.message().contains(&worktree.display().to_string()),
+            "{}",
+            error.message()
+        );
+        assert!(error.message().contains("issue ship"));
+        assert!(error.message().contains("delivery land"));
+        assert!(error.message().contains("member release"));
+        let details = error.details().expect("details");
+        assert!(details.get("current").is_some());
+        assert!(details.get("worktree").is_some());
+    }
+
+    super::super::directory::check(&sibling, &worktree).expect("sibling allowed");
+    super::super::directory::check(&integration, &worktree).expect("integration allowed");
+    super::super::directory::check(worktree.parent().expect("issue dir"), &worktree)
+        .expect("enclosing issue dir allowed");
+    super::super::directory::check(temp.path(), &worktree).expect("external dir allowed");
+}

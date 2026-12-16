@@ -67,6 +67,7 @@ impl Runner<'_> {
     async fn prepare(&self, coordinate: &Coordinate) -> Result<Prepared> {
         let anchor = self.estate.issue(coordinate).await?;
         let status = self.estate.status(coordinate).await?;
+        self.estate.outside(Path::new(&status.worktree.path))?;
         if !status.worktree.clean {
             return Err(Error::typed(
                 "concord.member.dirty",
