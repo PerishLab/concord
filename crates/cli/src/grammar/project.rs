@@ -18,7 +18,7 @@ pub enum Command {
         about = "Read the next Issue from current native Project planning",
         long_about = "Consume one explicit Project without opening local execution state or writing provider facts. The first-phase policy uses Asia/Shanghai calendar dates, one unambiguous Project-owned iteration field and one Project-owned Urgent/High/Medium/Low priority field. Only the unique current cycle is considered, in native item order; priority never reranks that order. Archived, closed and nonordinary items, open blockers and needs labels are skipped. No backlog or expired-cycle fallback occurs. Missing or ambiguous planning scope returns null in JSON and silent human output. Incomplete necessary facts and provider failures are errors. Phase is carried from the explicit [phase] binding without reranking or treating unset/unavailable as a new selection rule. A result observes planning, not execution readiness or permission; use Issue preflight for local non-exclusive execution observations before starting or continuing work."
     )]
-    Next(Observe),
+    Next(Next),
     #[command(
         about = "Observe bounded organization Issue coverage across explicit Projects",
         long_about = "Read provider-visible organization repositories and open Issues, then compare original Issue identities with explicitly selected Projects. Preserve Project-local values and native order, classify ordinary/Auto/unknown Issues separately, and report missing or ambiguous planning scope. Page limits retain incomplete coverage and never establish absence. Provider or identity failures refuse. This is a live interval, not an atomic snapshot, contribution judgment, planning replica, automatic candidate import or execution permission. No local estate is opened."
@@ -57,6 +57,17 @@ pub enum Command {
         #[command(flatten)]
         remote: Remote,
     },
+}
+
+#[derive(clap::Args)]
+pub struct Next {
+    #[command(flatten)]
+    pub observe: Observe,
+    #[arg(
+        long,
+        help = "Explain native-order selection and visible exclusions without changing the result"
+    )]
+    pub explain: bool,
 }
 
 #[derive(clap::Args)]
