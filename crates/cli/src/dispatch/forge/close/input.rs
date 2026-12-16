@@ -4,6 +4,7 @@ use concord_core::acceptance::{
 use concord_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 const SHAPE: &str = r#"{"prose":"Reviewed merged source or complete stable release evidence","judgment":"satisfied","verification":"manual","evidence":["PR merged at <sha>"],"remaining":[],"release":null}"#;
@@ -74,6 +75,58 @@ pub(super) struct Recovery {
     pub plan: Option<Value>,
 }
 
+pub(super) fn preflight(directory: Option<&Path>) -> Result<()> {
+    if let Some(directory) = directory {
+        inspect(directory, true)?;
+    }
+    Ok(())
+}
+
+fn inspect(directory: &Path, allow_missing: bool) -> Result<()> {
+    if directory.as_os_str().is_empty() {
+        return Err(destination(directory, "path must not be empty"));
+    }
+    let absolute = std::path::absolute(directory).map_err(|error| destination(directory, error))?;
+    let mut component = PathBuf::new();
+    for part in absolute.components() {
+        component.push(part);
+        if !component.has_root() {
+            continue;
+        }
+        match std::fs::symlink_metadata(&component) {
+            Ok(meta) if meta.is_dir() && !meta.is_symlink() => {}
+            Ok(_) => {
+                return Err(destination(
+                    directory,
+                    format!("{} must be a real directory", component.display()),
+                ));
+            }
+            Err(error)
+                if allow_missing
+                    && error.kind() == std::io::ErrorKind::NotFound
+                    && component.parent().is_some() => {}
+            Err(error) => return Err(destination(directory, error)),
+        }
+    }
+    for name in ["acceptance-plan.json", "close-plan.json"] {
+        let path = directory.join(name);
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_file() && !meta.is_symlink() => {}
+            Ok(_) => return Err(destination(&path, "expected a regular plan file")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(destination(&path, error)),
+        }
+    }
+    Ok(())
+}
+
+fn destination(path: &Path, error: impl std::fmt::Display) -> Error {
+    Error::typed(
+        "concord.settle.plan_dir",
+        format!("--plan-dir {}: {error}", path.display()),
+    )
+}
+
 pub(super) fn persist(
     directory: Option<&Path>,
     name: &str,
@@ -82,11 +135,24 @@ pub(super) fn persist(
     let Some(directory) = directory else {
         return Ok(None);
     };
-    std::fs::create_dir_all(directory)?;
+    inspect(directory, true)?;
+    std::fs::create_dir_all(directory).map_err(|error| destination(directory, error))?;
+    inspect(directory, false)?;
     let path = directory.join(name);
-    let bytes = serde_json::to_vec_pretty(value)
-        .map_err(|error| Error::typed("concord.settle.plan", error.to_string()))?;
-    std::fs::write(&path, bytes)?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|error| destination(&path, error))?;
+    let temporary = directory.join(format!(".{name}.{}.tmp", std::process::id()));
+    let mut file =
+        std::fs::File::create_new(&temporary).map_err(|error| destination(&temporary, error))?;
+    let result = (|| {
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, &path)
+    })();
+    if let Err(error) = result {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(destination(&path, error));
+    }
     Ok(Some(path))
 }
 
