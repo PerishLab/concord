@@ -1,3 +1,4 @@
+use super::directory::inside;
 use crate::{Error, Result, config, git};
 use std::future::Future;
 use std::path::Path;
@@ -64,10 +65,8 @@ impl Cleanup<'_> {
 
     fn depart(&self) -> std::io::Result<()> {
         let root = self.path.parent().expect("derived Issue path");
-        let current = config::directory()?.canonicalize()?;
-        if !current.starts_with(root.canonicalize()?)
-            && !current.starts_with(self.path.canonicalize()?)
-        {
+        let current = config::directory()?;
+        if !inside(&current, self.path) && !inside(&current, root) {
             return Ok(());
         }
         match config::enter(self.source) {

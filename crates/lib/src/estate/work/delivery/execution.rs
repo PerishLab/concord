@@ -34,6 +34,8 @@ pub async fn acquire(estate: &Estate, plan: &Plan) -> Result<Permit> {
             "delivery plan and current Anchor have different stable Issue identities",
         ));
     }
+    let seat = estate.seat(&anchor)?;
+    estate.outside(&seat)?;
     let holder = Holder {
         schema: "concord.delivery-holder/v1".into(),
         node: anchor.node,

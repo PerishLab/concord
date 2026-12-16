@@ -1,6 +1,7 @@
 use super::super::{Boundary, Checkout, Estate, Relation, Upstream};
 use crate::estate::Scope;
 mod cleanup;
+mod directory;
 mod recovery;
 
 use super::{Worktree, stale};
@@ -29,6 +30,10 @@ pub struct Retirement {
 }
 
 impl Estate {
+    pub fn outside(&self, worktree: &std::path::Path) -> Result<()> {
+        directory::preflight(worktree)
+    }
+
     pub async fn finish(&self, request: &Finish) -> Result<i64> {
         let _guard = self.guard()?;
         self.ensure(Scope::Issue(&request.issue)).await?;
@@ -115,6 +120,7 @@ impl Estate {
         stale(anchor.revision, revision)?;
         let member = self.member(issue).await?;
         let path = self.seat(&anchor)?;
+        directory::preflight(&path)?;
         let source = self.source(&member)?;
         let head = git::at(&path).head()?;
         current(&member, &head)?;
