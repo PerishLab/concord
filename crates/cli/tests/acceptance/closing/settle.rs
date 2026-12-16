@@ -35,10 +35,11 @@ impl Fixture {
         let mut command = crate::spawn::concord(self.root.path());
         self.server.attach(&mut command);
         command
+            .current_dir(self.root.path())
             .env("CODEX_THREAD_ID", "01a0ebb1-3075-7d03-bdfe-291998dd6cbe")
+            .arg("--home")
+            .arg(self.root.path().join("deliberately-unavailable-estate"))
             .args([
-                "--home",
-                "/deliberately-unavailable-estate",
                 "--json",
                 "issue",
                 "settle",

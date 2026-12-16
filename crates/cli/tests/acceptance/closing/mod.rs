@@ -2,6 +2,7 @@ mod diagnostics;
 mod faults;
 mod fixture;
 mod issue;
+mod plans;
 mod server;
 mod settle;
 mod wire;

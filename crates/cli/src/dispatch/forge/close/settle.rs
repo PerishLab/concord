@@ -1,4 +1,4 @@
-use super::input::Input;
+use super::input::{Input, preflight};
 use super::model::{Envelope, Plan, State};
 use super::steps::{Prepared, Settle};
 use crate::dispatch::acceptance;
@@ -16,6 +16,7 @@ const PREVIEW: &str =
 
 pub(in crate::dispatch) async fn run(command: settle::Settle, output: bool) -> Result<()> {
     let coordinate = Coordinate::parse(&command.issue)?;
+    preflight(command.plans.as_deref())?;
     let input = Input::read(&command.input)?;
     let execution = forge::execution()?;
     let observe = Observe {
