@@ -1,6 +1,8 @@
 use crate::grammar::issue::Bounds;
 mod automation;
 mod existing;
+mod handoff;
+pub(super) use handoff::run as handoff;
 pub(super) mod github;
 
 pub(super) use existing::run as existing;

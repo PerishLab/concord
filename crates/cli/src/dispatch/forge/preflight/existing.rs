@@ -184,6 +184,21 @@ fn add(
     Ok(())
 }
 
+pub(super) async fn local(estate: &Estate, node: &str) -> Result<Execution> {
+    let anchors = estate.issues().await?;
+    let members = estate.worktrees().await?;
+    let occupancy = estate.occupancy()?;
+    let root = held(&members, node);
+    let view = View {
+        estate,
+        anchors: &anchors,
+        members: &members,
+        occupancy: &occupancy,
+        root: &root,
+    };
+    execution(&view, &root, node)
+}
+
 fn execution(view: &View<'_>, members: &[&Worktree], node: &str) -> Result<Execution> {
     let activity = view
         .anchors

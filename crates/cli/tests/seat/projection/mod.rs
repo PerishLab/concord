@@ -14,7 +14,7 @@ mod project;
 mod snapshot;
 mod survey;
 
-#[cfg(unix)]
+mod handoff;
 pub(super) mod unix {
     use super::super::spawn::{self, Reply, Request, Server};
     use serde_json::{Value, json};
@@ -206,7 +206,7 @@ pub(super) mod unix {
         Server::start(move |request| handle(request, declaration.as_deref()))
     }
 
-    fn handle(request: Request, declaration: Option<&str>) -> Reply {
+    pub(super) fn handle(request: Request, declaration: Option<&str>) -> Reply {
         let query = request.query();
         if query.contains("RunsealManifest") {
             return manifest(&request.variables(), declaration);
@@ -232,7 +232,7 @@ pub(super) mod unix {
         Reply::json(json!({"data": {"repository": repository}}))
     }
 
-    fn snapshot() -> Value {
+    pub(super) fn snapshot() -> Value {
         let issue = json!({
             "id": "I_issue",
             "number": 27,
@@ -302,7 +302,7 @@ pub(super) mod unix {
         })
     }
 
-    fn connection(nodes: Vec<Value>) -> Value {
+    pub(super) fn connection(nodes: Vec<Value>) -> Value {
         json!({
             "totalCount": nodes.len(),
             "pageInfo": {"hasNextPage": false, "endCursor": "exact-end"},
@@ -320,7 +320,7 @@ pub(super) mod unix {
         serde_json::from_slice(&output.stdout).expect("Concord JSON")
     }
 
-    fn attached(space: &Path, server: &Server, arguments: &[&str]) -> Value {
+    pub(super) fn attached(space: &Path, server: &Server, arguments: &[&str]) -> Value {
         let output = raw(space, Some(server), arguments);
         assert!(
             output.status.success(),

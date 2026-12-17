@@ -9,12 +9,39 @@ impl Projection {
         coordinate: &Coordinate,
         connections: BTreeSet<Connection>,
     ) -> std::result::Result<Complete, Fault> {
+        self.read(coordinate, connections, false).await
+    }
+
+    pub(in crate::dispatch::forge) async fn handoff(
+        &self,
+        coordinate: &Coordinate,
+    ) -> std::result::Result<Complete, Fault> {
+        use Connection::*;
+        self.read(
+            coordinate,
+            BTreeSet::from([Children, Blockers, Blocking, Pulls, Comments]),
+            true,
+        )
+        .await
+    }
+
+    async fn read(
+        &self,
+        coordinate: &Coordinate,
+        connections: BTreeSet<Connection>,
+        strict: bool,
+    ) -> std::result::Result<Complete, Fault> {
+        let mut coverage = Coverage::default();
         let mut request = Request::first(self.size);
         let mut result = Builder::default();
         let mut active = connections;
         for page in 0..usize::from(self.pages) {
             let raw = self.query(coordinate, &request).await?;
+            if strict {
+                coverage.check(&raw, &active)?;
+            }
             if result.issue.is_none() {
+                result.updated.clone_from(&raw.updated);
                 result.header(coordinate, &raw)?;
             }
             if active.contains(&Connection::Children) {
@@ -54,9 +81,7 @@ impl Projection {
                 )?;
             }
             if active.contains(&Connection::Comments) {
-                for comment in &raw.comments.nodes {
-                    result.comments.insert(comment.url.clone(), comment.clone());
-                }
+                result.append(&raw.comments.nodes, strict)?;
                 settle(
                     Connection::Comments,
                     &raw.comments.info,
@@ -65,7 +90,10 @@ impl Projection {
                 )?;
             }
             if active.is_empty() {
-                return Ok(result.finish());
+                if strict {
+                    result.validate(&raw)?;
+                }
+                return Ok(result.finish(page + 1));
             }
             if page + 1 == usize::from(self.pages) {
                 break;
@@ -91,10 +119,44 @@ struct Builder {
     blockers: BTreeMap<String, super::Issue>,
     blocking: BTreeMap<String, super::Issue>,
     pulls: BTreeMap<String, super::Pull>,
-    comments: BTreeMap<String, super::super::github::Comment>,
+    updated: String,
+    seen: BTreeSet<String>,
+    comments: Vec<super::super::github::Comment>,
 }
 
 impl Builder {
+    fn append(
+        &mut self,
+        comments: &[super::super::github::Comment],
+        strict: bool,
+    ) -> std::result::Result<(), Fault> {
+        for comment in comments {
+            if self.seen.insert(comment.url.clone()) {
+                self.comments.push(comment.clone());
+            } else if strict {
+                return Err(conflict());
+            }
+        }
+        Ok(())
+    }
+
+    fn validate(&self, raw: &super::super::github::Snapshot) -> std::result::Result<(), Fault> {
+        if self.children.len() != raw.children.total
+            || self.blockers.len() != raw.blockers.total
+            || self.blocking.len() != raw.blocking.total
+        {
+            return Err(conflict());
+        }
+        if self
+            .pulls
+            .values()
+            .any(|pull| (pull.state == "merged") != pull.merged.is_some())
+        {
+            return Err(conflict());
+        }
+        Ok(())
+    }
+
     fn header(
         &mut self,
         coordinate: &Coordinate,
@@ -119,8 +181,10 @@ impl Builder {
         Ok(())
     }
 
-    fn finish(self) -> Complete {
+    fn finish(self, pages: usize) -> Complete {
         Complete {
+            pages,
+            updated: self.updated,
             issue: self.issue.expect("first provider page sets Issue"),
             kind: self.kind,
             body: self.body,
@@ -129,7 +193,7 @@ impl Builder {
             blockers: self.blockers.into_values().collect(),
             blocking: self.blocking.into_values().collect(),
             pulls: self.pulls.into_values().collect(),
-            comments: self.comments.into_values().collect(),
+            comments: self.comments,
         }
     }
 }
@@ -177,5 +241,56 @@ fn name(connection: Connection) -> &'static str {
         Connection::Blocking => "blocking",
         Connection::Pulls => "pulls",
         Connection::Comments => "comments",
+    }
+}
+
+#[derive(Default)]
+struct Coverage {
+    revision: Option<(String, String)>,
+    counts: BTreeMap<Connection, (usize, usize)>,
+}
+
+fn conflict() -> Fault {
+    super::super::github::provider(
+        "conflict",
+        "Inconsistent Issue pages or incomplete history. Refresh issue brief and issue comments before relying on this handoff",
+    )
+}
+
+impl Coverage {
+    fn check(
+        &mut self,
+        raw: &super::super::github::Snapshot,
+        active: &BTreeSet<Connection>,
+    ) -> std::result::Result<(), Fault> {
+        use Connection::*;
+        let revision = (raw.id.clone(), raw.updated.clone());
+        if self.revision.get_or_insert_with(|| revision.clone()) != &revision {
+            return Err(conflict());
+        }
+        self.page(active, Children, &raw.children)?;
+        self.page(active, Blockers, &raw.blockers)?;
+        self.page(active, Blocking, &raw.blocking)?;
+        self.page(active, Pulls, &raw.timeline)?;
+        self.page(active, Comments, &raw.comments)
+    }
+
+    fn page<T>(
+        &mut self,
+        active: &BTreeSet<Connection>,
+        kind: Connection,
+        part: &super::super::github::Connection<T>,
+    ) -> std::result::Result<(), Fault> {
+        let (total, seen) = self.counts.entry(kind).or_insert((part.total, 0));
+        if *total != part.total {
+            return Err(conflict());
+        }
+        if active.contains(&kind) {
+            *seen += part.nodes.len();
+            if *seen > *total || part.info.more != (*seen < *total) {
+                return Err(conflict());
+            }
+        }
+        Ok(())
     }
 }

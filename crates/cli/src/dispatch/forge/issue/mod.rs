@@ -254,6 +254,10 @@ async fn preflight(
             .await?;
             emit(json!({"preflight": report}), output)
         }
+        Preflight::Handoff(relations) => {
+            let report = super::preflight::handoff(estate, &relations).await?;
+            emit(json!({"handoff": report}), output)
+        }
         Preflight::Existing(relations) => {
             let report = super::preflight::existing(estate, &relations).await?;
             let observed = crate::phase::observe(

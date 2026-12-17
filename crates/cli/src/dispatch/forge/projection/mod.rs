@@ -220,6 +220,8 @@ pub struct Graph {
 
 #[derive(Clone, Debug)]
 pub(super) struct Complete {
+    pub pages: usize,
+    pub updated: String,
     pub issue: Issue,
     pub kind: String,
     pub body: String,
