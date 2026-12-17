@@ -192,6 +192,11 @@ pub enum Preflight {
         long_about = "Explain native relationships and active execution for an existing Issue, and report missing or empty required Markdown sections before Member work. Feature: Problem, Outcome, Acceptance, Non-goals. Bug: Problem, Evidence, Expected outcome, Acceptance, Non-goals. Task: Outcome, Scope, Acceptance, Non-goals. Use level-two headings (##), or level-three headings (###) as rendered by GitHub Issue Forms when no ## headings are present outside blockquotes, with nonempty content; quoted, fenced and repeated headings do not establish valid sections. Preflight reports section advice; attach and Member operations keep their own admission checks, and complete describes observation coverage. Auto and unknown types remain read-only."
     )]
     Existing(Relations),
+    #[command(
+        about = "Read a bounded handoff for OWNER/REPO#NUMBER in this estate",
+        long_about = "Show native relations, linked PRs, comment history and local observations for OWNER/REPO#NUMBER. Read linked comments in full for qualifications. On gaps use issue brief, issue comments and preflight existing. Run issue ready for acceptance and refresh before acting. No comment establishes blocking or permission."
+    )]
+    Handoff(Relations),
 }
 
 #[derive(clap::Args)]
@@ -255,6 +260,7 @@ impl Preflight {
     fn name(&self) -> &'static str {
         match self {
             Self::Proposed { .. } => "issue.preflight.proposed",
+            Self::Handoff(_) => "issue.preflight.handoff",
             Self::Existing(_) => "issue.preflight.existing",
         }
     }
