@@ -1474,9 +1474,9 @@ checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
 
 [[package]]
 name = "plumb"
-version = "0.182.0"
+version = "0.186.1"
 source = "sparse+https://cargo.perish.uk/"
-checksum = "f27702dd350a773506c017d3e82d63d51b32837f1b6a95a81f95a8998fb2fe94"
+checksum = "8ccfc0e7b5058facb3da342cb762137235505c59a71871dad780c429f27bf9fa"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -1505,9 +1505,9 @@ dependencies = [
 
 [[package]]
 name = "plumb-macro"
-version = "0.182.0"
+version = "0.186.1"
 source = "sparse+https://cargo.perish.uk/"
-checksum = "f35cfe6330cacc1e366879d732b726cb57adaa8a608d886c49a8a5c9ab5c0352"
+checksum = "d697ca054d9a7d565b07f40d866651a83445e9e0780c5fecec7e69baf5a48159"
 dependencies = [
  "proc-macro2",
  "quote",
